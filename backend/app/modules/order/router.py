@@ -188,7 +188,7 @@ async def extract_order_info(request: OrderExtractRequest):
     llm = get_llm_client()
     result = await llm.extract_params(request.user_input, prompt_template)
     if not result["success"]:
-        raise HTTPException(status_code=500, detail=f"LLM 调用失败：{result['error']}")
+        raise HTTPException(status_code=500, detail="AI 订单解析失败，请稍后重试")
 
     return {
         "success": True,
@@ -464,7 +464,7 @@ async def parse_order_file(
     llm = get_llm_client()
     result = await llm.extract_params(combined_input, prompt_template)
     if not result["success"]:
-        raise HTTPException(status_code=500, detail=f"LLM 调用失败: {result['error']}")
+        raise HTTPException(status_code=500, detail="AI 订单解析失败，请稍后重试")
 
     return {
         "success": True,
@@ -488,7 +488,7 @@ async def parse_order_text(request: OrderExtractFileRequest):
     llm = get_llm_client()
     result = await llm.extract_params(request.file_content, prompt_template)
     if not result["success"]:
-        raise HTTPException(status_code=500, detail=f"LLM 调用失败：{result['error']}")
+        raise HTTPException(status_code=500, detail="AI 订单解析失败，请稍后重试")
 
     return {
         "success": True,

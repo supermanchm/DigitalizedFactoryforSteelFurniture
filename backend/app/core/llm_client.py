@@ -56,7 +56,7 @@ def get_shared_http_client() -> httpx.AsyncClient:
     """Get process-wide shared async HTTP client."""
     global _SHARED_HTTP_CLIENT
     if _SHARED_HTTP_CLIENT is None:
-        _SHARED_HTTP_CLIENT = httpx.AsyncClient(timeout=60.0, trust_env=False)
+        _SHARED_HTTP_CLIENT = httpx.AsyncClient(timeout=180.0, trust_env=False)
     return _SHARED_HTTP_CLIENT
 
 
@@ -141,6 +141,18 @@ class DashScopeClient:
             )
 
             content = response["choices"][0]["message"]["content"]
+            if not content or not content.strip():
+                logger.warning(
+                    "LLM 返回空内容",
+                    extra={"details": {
+                        "model": self.model,
+                        "latency_ms": round(duration * 1000, 1),
+                        "response_keys": list(response.keys()),
+                        "choices_count": len(response.get("choices", [])),
+                        "finish_reason": response.get("choices", [{}])[0].get("finish_reason") if response.get("choices") else None,
+                    }},
+                )
+                raise ValueError("LLM 返回空响应")
             params = json.loads(content)
 
             duration = time.time() - start
@@ -203,6 +215,19 @@ class DashScopeClient:
             )
 
             content = response["choices"][0]["message"]["content"]
+            if not content or not content.strip():
+                # 记录完整响应结构，方便排查网关返回了什么
+                logger.warning(
+                    "LLM 返回空内容",
+                    extra={"details": {
+                        "model": self.model,
+                        "latency_ms": round(duration * 1000, 1),
+                        "response_keys": list(response.keys()),
+                        "choices_count": len(response.get("choices", [])),
+                        "finish_reason": response.get("choices", [{}])[0].get("finish_reason") if response.get("choices") else None,
+                    }},
+                )
+                raise ValueError("LLM 返回空响应")
             params = json.loads(content)
             duration = time.time() - start
             logger.info(
@@ -226,7 +251,7 @@ class DashScopeClient:
             duration = time.time() - start
             logger.warning(
                 "图片参数提取失败",
-                extra={"details": {"model": self.model, "latency_ms": round(duration * 1000, 1), "error": str(exc)}},
+                extra={"details": {"model": self.model, "latency_ms": round(duration * 1000, 1), "error": str(exc), "raw_response_preview": (content or "")[:200]}},
             )
             return {
                 "success": False,

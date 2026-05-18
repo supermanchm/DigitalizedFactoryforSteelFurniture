@@ -134,7 +134,7 @@ async def extract_params(request: ParamExtractionRequest):
     else:
         result = await llm.extract_params(full_input, prompt_template)
     if not result["success"]:
-        raise HTTPException(status_code=500, detail=f"LLM调用失败: {result['error']}")
+        raise HTTPException(status_code=500, detail="AI 参数提取失败，请稍后重试")
 
     # 参数范围验证（注意：config.yaml 中参数范围定义在每个 product_series 子项中，
     # 此处的 design_rules 验证逻辑当前不会生效）
