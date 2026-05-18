@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生产计划管理 - 行业化数字工厂</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary: #1677ff;
+            --primary-dark: #0958d9;
+            --cyan: #08979c;
+            --green: #10b981;
+            --red: #ef4444;
+            --orange: #f59e0b;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --text-muted: #94a3b8;
+        }
+
+        body {
+            height: 100vh;
+            color: var(--text-main);
+            font-family: 'Microsoft YaHei', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background:
+                radial-gradient(circle at 8% 12%, rgba(22, 119, 255, 0.12) 0, rgba(22, 119, 255, 0) 30%),
+                radial-gradient(circle at 90% 10%, rgba(8, 151, 156, 0.12) 0, rgba(8, 151, 156, 0) 32%),
+                linear-gradient(135deg, #eef6ff 0%, #ffffff 48%, #effcff 100%);
+            overflow: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(22, 119, 255, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(22, 119, 255, 0.035) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 78%);
+        }
+
+        button, input, select, textarea { font: inherit; }
+        button { cursor: pointer; }
+
+        .page {
+            width: min(1720px, calc(100% - 48px));
+            height: 100vh;
+            margin: 0 auto;
+            padding: 16px 0;
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            overflow: hidden;
+        }
+
+        .topbar {
+            min-height: 68px;
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 12px 16px;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.94);
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+            backdrop-filter: blur(18px);
+        }
+
+        .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        .logo {
+            width: 38px; height: 38px; border-radius: 12px;
+            box-shadow: 0 10px 24px rgba(22, 119, 255, 0.16);
+            background: #fff; padding: 4px;
+        }
+        .title-line h1 { font-size: 21px; line-height: 1.2; font-weight: 800; color: var(--text-main); white-space: nowrap; }
+        .subtitle { margin-top: 3px; color: var(--text-sub); font-size: 12px; }
+        .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+        .main-panel {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            border-radius: 18px;
+            background: #fff;
+            border: 1px solid rgba(226, 232, 240, 0.86);
+            overflow: hidden;
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
+        }
+
+        .tab-nav {
+            display: flex;
+            padding: 0 18px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(248, 250, 252, 0.6);
+            flex-shrink: 0;
+        }
+        .tab-btn {
+            height: 44px;
+            padding: 0 20px;
+            border: none;
+            border-bottom: 2px solid transparent;
+            background: transparent;
+            color: var(--text-sub);
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            bottom: -1px;
+        }
+        .tab-btn:hover { color: var(--primary-dark); background: rgba(22, 119, 255, 0.04); }
+        .tab-btn.active {
+            color: var(--primary-dark);
+            border-bottom-color: var(--primary);
+            background: rgba(255, 255, 255, 0.8);
+        }
+
+        .tab-content {
+            display: none;
+            flex: 1;
+            min-height: 0;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .tab-content.active { display: flex; }
+
+        .panel-body {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            padding: 18px;
+        }
+
+        .panel-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .panel-toolbar h3 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+        .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+        .filter-bar input, .filter-bar select {
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main);
+            font-size: 13px;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+        .filter-bar input:focus, .filter-bar select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.08);
+            background: #fff;
+        }
+        .filter-sep { color: var(--text-muted); font-size: 13px; }
+
+        .btn {
+            height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 0 12px;
+            border-radius: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            background: rgba(255, 255, 255, 0.72);
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+        .btn:hover:not(.btn-primary):not(.btn-success):not(.btn-orange) {
+            color: var(--primary-dark);
+            border-color: rgba(22, 119, 255, 0.28);
+            background: #fff;
+            transform: translateY(-1px);
+        }
+        .btn-primary {
+            border-color: transparent;
+            color: #fff;
+            background: linear-gradient(135deg, var(--primary), var(--cyan));
+        }
+        .btn-primary:hover {
+            color: #fff;
+            border-color: transparent;
+            background: linear-gradient(135deg, var(--primary-dark), var(--cyan));
+            transform: translateY(-1px);
+        }
+        .btn-success {
+            border-color: transparent;
+            color: #fff;
+            background: linear-gradient(135deg, var(--green), #059669);
+        }
+        .btn-success:hover {
+            color: #fff;
+            border-color: transparent;
+            background: linear-gradient(135deg, #059669, var(--green));
+            transform: translateY(-1px);
+        }
+        .btn-orange {
+            border-color: transparent;
+            color: #fff;
+            background: linear-gradient(135deg, var(--orange), #ea580c);
+        }
+        .btn-orange:hover {
+            color: #fff;
+            border-color: transparent;
+            background: linear-gradient(135deg, #ea580c, var(--orange));
+            transform: translateY(-1px);
+        }
+        .btn-secondary { color: var(--text-sub); }
+        .btn svg {
+            width: 14px; height: 14px; stroke: currentColor; stroke-width: 2;
+            fill: none; stroke-linecap: round; stroke-linejoin: round;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .data-table th, .data-table td {
+            padding: 12px 14px;
+            text-align: left;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            font-size: 13px;
+        }
+        .data-table th {
+            color: var(--text-muted);
+            background: rgba(248, 250, 252, 0.98);
+            font-weight: 800;
+        }
+        .data-table td { color: var(--text-main); background: #fff; }
+        .data-table tbody tr:hover { background: rgba(22, 119, 255, 0.04); }
+
+        .progress-bar { width: 100%; height: 8px; background: rgba(148, 163, 184, 0.12); border-radius: 999px; overflow: hidden; }
+        .progress-fill { height: 100%; border-radius: 999px; }
+        .progress-fill.red { background: linear-gradient(90deg, #f87171, var(--red)); }
+        .progress-fill.blue { background: linear-gradient(90deg, var(--primary), var(--cyan)); }
+        .progress-fill.green { background: linear-gradient(90deg, var(--green), #059669); }
+
+        .empty-state { text-align: center; padding: 48px 20px; color: var(--text-muted); font-weight: 600; }
+
+        .pagination { display: flex; justify-content: center; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+        .page-btn {
+            min-width: 36px; height: 32px; padding: 0 12px;
+            display: inline-flex; align-items: center; justify-content: center;
+            background: #fff; border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 6px; color: var(--text-sub); cursor: pointer; font-size: 13px; font-weight: 600;
+            transition: all 0.2s ease;
+        }
+        .page-btn:hover { color: var(--primary-dark); border-color: rgba(22, 119, 255, 0.28); }
+        .page-btn.active { background: var(--primary); border-color: transparent; color: #fff; }
+
+        .modal-overlay {
+            position: fixed; inset: 0;
+            background: rgba(15, 23, 42, 0.28);
+            backdrop-filter: blur(8px);
+            z-index: 999; display: none;
+        }
+        .modal-overlay.active { display: block; }
+        .modal {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: min(760px, calc(100vw - 48px)); max-height: min(85vh, 800px);
+            background: #fff; border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(15, 23, 42, 0.2);
+            z-index: 1000; overflow: hidden; display: none;
+            flex-direction: column;
+        }
+        .modal.active { display: flex; }
+        .modal-header {
+            padding: 18px 22px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: 17px; font-weight: 800; color: var(--text-main);
+        }
+        .modal-close {
+            width: 32px; height: 32px; border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.12);
+            background: rgba(248, 250, 252, 0.8);
+            color: var(--text-sub); font-size: 20px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .modal-close:hover { background: #f8fafc; color: var(--text-main); }
+        .modal-body { padding: 20px 22px; max-height: 60vh; overflow-y: auto; background: #fafbfc; flex: 1; }
+        .modal-footer {
+            padding: 16px 22px;
+            border-top: 1px solid rgba(148, 163, 184, 0.12);
+            display: flex; gap: 10px; justify-content: flex-end;
+            background: #fff;
+        }
+        .form-field { margin-bottom: 14px; }
+        .form-label { font-size: 12px; color: var(--text-sub); font-weight: 700; margin-bottom: 6px; display: block; }
+        .form-input {
+            width: 100%; height: 40px; padding: 0 12px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 8px; background: #fff;
+            color: var(--text-main); font-size: 13px; outline: none;
+        }
+        .form-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.08); }
+        .form-input[readonly] { background: #f8fafc; color: var(--text-sub); }
+
+        .gantt-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+        .gantt-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+        .gantt-toolbar h3 { margin: 0; font-size: 15px; font-weight: 800; color: var(--text-main); }
+        .gantt-container {
+            flex: 1; min-height: 0;
+            overflow: auto; border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: #fff;
+            scrollbar-gutter: stable;
+        }
+        .gantt-wrapper { width: fit-content; min-width: 0; }
+        .timeline-header {
+            display: flex; align-items: stretch;
+            background: #f8fafc;
+            border-radius: 12px 12px 0 0;
+            position: sticky; top: 0; z-index: 1000;
+        }
+        .timeline-header .header-team-label {
+            flex: 0 0 150px; position: sticky; left: 0; z-index: 1100;
+            background: #f1f5f9;
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            padding: 10px 6px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: 800; color: var(--text-main);
+        }
+        .timeline-header .header-cells { flex: 0 0 auto; display: grid; gap: 1px; width: max-content; }
+        .timeline-cell {
+            background: #fff;
+            padding: 10px 6px; text-align: center;
+            font-size: 12px; display: flex; flex-direction: column; gap: 4px;
+            color: var(--text-main);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+        }
+        .timeline-cell.weekend { background: #fffbeb; color: #b45309; }
+        .timeline-cell .date-num { font-size: 14px; font-weight: 800; }
+        .timeline-cell .weekday { font-size: 11px; color: var(--text-muted); }
+        .gantt-chart { display: flex; flex-direction: column; }
+        .gantt-row {
+            display: flex;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+            min-height: 60px;
+            position: relative;
+        }
+        .gantt-row .timeline-cells {
+            position: relative;
+            display: grid;
+            gap: 1px;
+            width: max-content;
+            background: rgba(248, 250, 252, 0.5);
+        }
+        .team-label {
+            flex: 0 0 150px;
+            background: #f8fafc;
+            padding: 12px 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 13px; font-weight: 800; color: var(--text-main);
+            position: sticky; left: 0; z-index: 900;
+            border-right: 1px solid rgba(148, 163, 184, 0.2);
+            box-sizing: border-box;
+        }
+        .team-cell {
+            position: relative;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+            box-sizing: border-box;
+            background: #fff;
+        }
+        .team-cell.weekend { background: #fffbeb; }
+        .task-card {
+            position: absolute;
+            border-radius: 8px;
+            padding: 6px 8px;
+            font-size: 11px;
+            color: #fff;
+            cursor: pointer;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+            height: 54px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            z-index: 1;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        .task-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(22, 119, 255, 0.22); z-index: 10; }
+        .task-card.待生产 { background: linear-gradient(135deg, #94a3b8, #64748b); }
+        .task-card.生产中 { background: linear-gradient(135deg, var(--primary), var(--cyan)); }
+        .task-card.已完成 { background: linear-gradient(135deg, var(--green), #059669); }
+        .task-card-order { font-weight: 800; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .task-card-product { opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .task-card-qty { opacity: 0.88; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .legend { display: flex; gap: 16px; flex-wrap: wrap; padding: 0 0 10px; }
+        .legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-sub); font-weight: 600; }
+        .legend-color { width: 18px; height: 18px; border-radius: 4px; }
+
+        #fileInput { display: none; }
+
+        @media (max-width: 760px) {
+            .page { width: min(100% - 24px, 1720px); }
+            .topbar { flex-direction: column; align-items: flex-start; }
+            .panel-toolbar { flex-direction: column; align-items: stretch; }
+            .toolbar-actions { justify-content: flex-start; }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <header class="topbar">
+            <div class="brand">
+                <img src="/common/platform-logo.svg" alt="Logo" class="logo" onerror="this.style.display='none'">
+                <div>
+                    <div class="title-line"><h1>生产计划管理</h1></div>
+                    <div class="subtitle">排产计划导入、列表查询与班组日历甘特图</div>
+                </div>
+            </div>
+            <div class="actions">
+                <button class="btn btn-secondary" type="button" onclick="window.location.href='/common/index.html'">
+                    <svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+                    返回门户
+                </button>
+            </div>
+        </header>
+
+        <section class="main-panel">
+            <nav class="tab-nav">
+                <button type="button" class="tab-btn active" onclick="switchTab(this, 'plan-list')">计划列表</button>
+                <button type="button" class="tab-btn" onclick="switchTab(this, 'calendar')">计划日历</button>
+            </nav>
+
+            <div id="tab-plan-list" class="tab-content active">
+                <div class="panel-body">
+                    <div class="panel-toolbar">
+                        <h3>生产计划列表</h3>
+                        <div class="toolbar-actions">
+                            <button type="button" class="btn btn-orange" onclick="document.getElementById('fileInput').click()">Excel 导入</button>
+                            <button type="button" class="btn btn-secondary" onclick="downloadTemplate()">下载模板</button>
+                            <button type="button" class="btn btn-success" onclick="exportPlans()">导出 Excel</button>
+                            <button type="button" class="btn btn-primary" onclick="openOrderProgressModal()">订单排产进度</button>
+                        </div>
+                    </div>
+
+                    <div class="filter-bar">
+                        <input type="text" id="filterOrderNo" placeholder="订单编号">
+                        <input type="text" id="filterProduct" placeholder="产品名称">
+                        <button type="button" class="btn btn-primary" onclick="loadPlanList()">查询</button>
+                        <button type="button" class="btn btn-secondary" onclick="resetPlanFilters()">重置</button>
+                    </div>
+
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>计划编号</th>
+                                <th>关联订单</th>
+                                <th>产品</th>
+                                <th>型号</th>
+                                <th>计划数量</th>
+                                <th>完工数量</th>
+                                <th>进度</th>
+                                <th>计划日期</th>
+                            </tr>
+                        </thead>
+                        <tbody id="planListBody">
+                            <tr><td colspan="8" class="empty-state">暂无数据</td></tr>
+                        </tbody>
+                    </table>
+
+                    <div class="pagination" id="planPagination"></div>
+                </div>
+            </div>
+
+            <div id="tab-calendar" class="tab-content">
+                <div class="panel-body gantt-panel">
+                    <div class="gantt-toolbar">
+                        <h3>计划日历（班组视图）</h3>
+                        <div class="filter-bar" style="margin-bottom: 0;">
+                            <input type="date" id="calendarStartDate">
+                            <span class="filter-sep">至</span>
+                            <input type="date" id="calendarEndDate">
+                            <button type="button" class="btn btn-primary" onclick="loadCalendar()">刷新</button>
+                        </div>
+                    </div>
+
+                    <div class="legend">
+                        <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #94a3b8, #64748b);"></div>待生产</div>
+                        <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #1677ff, #08979c);"></div>生产中</div>
+                        <div class="legend-item"><div class="legend-color" style="background: linear-gradient(135deg, #10b981, #059669);"></div>已完成</div>
+                    </div>
+
+                    <div class="gantt-container" id="calendarGanttContainer">
+                        <div class="gantt-wrapper" id="calendarGanttWrapper">
+                            <div class="timeline-header" id="calendarTimelineHeader"></div>
+                            <div class="gantt-chart" id="calendarGanttChart"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 文件上传 -->
+    <input type="file" id="fileInput" accept=".xlsx,.xls" onchange="importFile(this)">
+
+    <!-- ==================== 订单排产进度弹窗 ==================== -->
+    <div class="modal-overlay" id="orderProgressOverlay" onclick="closeOrderProgressModal()"></div>
+    <div class="modal" id="orderProgressModal">
+        <div class="modal-header">
+            <span>订单排产进度</span>
+            <button class="modal-close" onclick="closeOrderProgressModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="filter-bar">
+                <input type="text" id="progressSearch" placeholder="订单编号/产品">
+                <button type="button" class="btn btn-primary" onclick="loadOrderProgress()">查询</button>
+                <button type="button" class="btn btn-secondary" onclick="resetProgressSearch()">重置</button>
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>订单编号</th>
+                        <th>产品</th>
+                        <th>订单数</th>
+                        <th>已排</th>
+                        <th>未排</th>
+                        <th>进度</th>
+                    </tr>
+                </thead>
+                <tbody id="orderProgressBody">
+                    <tr><td colspan="6" class="empty-state">暂无数据</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ==================== 修改任务日期弹窗 ==================== -->
+    <div class="modal-overlay" id="taskDateOverlay" onclick="closeTaskDateModal()"></div>
+    <div class="modal" id="taskDateModal">
+        <div class="modal-header">
+            <span>修改任务日期</span>
+            <button class="modal-close" onclick="closeTaskDateModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-field">
+                <label class="form-label">任务编号</label>
+                <input class="form-input" id="editTaskNo" readonly>
+            </div>
+            <div class="form-field">
+                <label class="form-label">订单号</label>
+                <input class="form-input" id="editOrderNo" readonly>
+            </div>
+            <div class="form-field">
+                <label class="form-label">产品</label>
+                <input class="form-input" id="editProduct" readonly>
+            </div>
+            <div class="form-field">
+                <label class="form-label">型号</label>
+                <input class="form-input" id="editProductModel" readonly>
+            </div>
+            <div class="form-field">
+                <label class="form-label">计划开始日期</label>
+                <input type="date" class="form-input" id="editStartDate">
+            </div>
+            <div class="form-field">
+                <label class="form-label">计划结束日期</label>
+                <input type="date" class="form-input" id="editEndDate">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeTaskDateModal()">取消</button>
+            <button class="btn btn-primary" onclick="saveTaskDate()">保存</button>
+        </div>
+    </div>
+
+    <script src="/common/api-config.js"></script>
+    <script src="/common/auth-guard.js"></script>
+    <script src="/assets/js/dialog.js"></script>
+    <script src="/assets/js/app.js"></script>
+    <script>
+        requireLogin();
+
+        // ==================== Tab 切换 ====================
+        function switchTab(el, tabName) {
+            // 兼容旧写法：switchTab('calendar') / switchTab('plan-list')
+            if (typeof el === 'string' && !tabName) {
+                tabName = el;
+                el = null;
+            }
+
+            document.querySelectorAll('.tab-btn').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            if (!el) {
+                const tabEl = tabName === 'calendar'
+                    ? document.querySelector('.tab-nav .tab-btn:nth-child(2)')
+                    : document.querySelector('.tab-nav .tab-btn:nth-child(1)');
+                el = tabEl;
+            }
+            if (el) el.classList.add('active');
+            document.getElementById('tab-' + tabName).classList.add('active');
+
+            if (tabName === 'plan-list') {
+                try { localStorage.setItem('productionPlan.activeTab', 'plan-list'); } catch (_) {}
+                loadPlanList(1);
+            } else if (tabName === 'calendar') {
+                try { localStorage.setItem('productionPlan.activeTab', 'calendar'); } catch (_) {}
+                // 等布局稳定后再渲染，避免首次进入时 container.clientWidth=0 导致 dayW 计算异常
+                requestAnimationFrame(() => loadCalendar());
+            }
+        }
+
+        // 初次进入页面时，按当前激活 Tab 自动加载
+        window.addEventListener('DOMContentLoaded', () => {
+            let preferred = null;
+            try { preferred = localStorage.getItem('productionPlan.activeTab'); } catch (_) {}
+            if (preferred === 'calendar') {
+                const tabEl = document.querySelector('.tab-nav .tab-btn:nth-child(2)');
+                switchTab(tabEl, 'calendar');
+                return;
+            }
+            const tabEl = document.querySelector('.tab-nav .tab-btn:nth-child(1)');
+            switchTab(tabEl, 'plan-list');
+        });
+
+        // 供定位甘特图布局问题的调试助手（在浏览器控制台运行 window.__ganttDebug()）
+        window.__ganttDebug = function __ganttDebug() {
+            const container = document.getElementById('calendarGanttContainer');
+            const wrapper = document.getElementById('calendarGanttWrapper');
+            const header = document.getElementById('calendarTimelineHeader');
+            const firstRow = document.querySelector('#calendarGanttChart .gantt-row');
+            const teamLabel = firstRow ? firstRow.querySelector('.team-label') : null;
+            const headerTeam = header ? header.querySelector('.header-team-label') : null;
+            const headerCells = header ? header.querySelector('.header-cells') : null;
+            const firstTimelineCells = firstRow ? firstRow.querySelector('.timeline-cells') : null;
+
+            const rect = (el) => {
+                if (!el) return null;
+                const r = el.getBoundingClientRect();
+                return { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) };
+            };
+
+            return {
+                hasHorizontalScrollbar: !!container && container.scrollWidth > container.clientWidth + 1,
+                scroll: container ? { left: container.scrollLeft, clientWidth: container.clientWidth, scrollWidth: container.scrollWidth } : null,
+                wrapper: wrapper ? { widthStyle: wrapper.style.width || null, offsetWidth: wrapper.offsetWidth, scrollWidth: wrapper.scrollWidth } : null,
+                header: rect(header),
+                headerTeam: rect(headerTeam),
+                headerCells: rect(headerCells),
+                firstRow: rect(firstRow),
+                teamLabel: rect(teamLabel),
+                timelineCells: rect(firstTimelineCells),
+            };
+        };
+
+        // ==================== 计划列表 (PM-03) ====================
+        let currentPage = 1;
+        const pageSize = 20;
+
+        async function loadPlanList(page = 1) {
+            currentPage = page;
+            const orderNo = document.getElementById('filterOrderNo').value;
+            const product = document.getElementById('filterProduct').value;
+            
+            const params = new URLSearchParams({
+                order_no: orderNo,
+                product_name: product,
+                page: String(page),
+                page_size: String(pageSize),
+            });
+            const url = `${getApiUrl('production_plan', 'listPlans')}?${params.toString()}`;
+            
+            try {
+                const res = await fetch(url, { headers: authHeaders() });
+                if (res.status === 401 || res.status === 403) {
+                    clearAuth();
+                    window.location.href = '/common/login.html';
+                    return;
+                }
+                const data = await res.json();
+                renderPlanList(data.data || [], data.total || 0, page, pageSize);
+            } catch (e) {
+                showToast('加载失败: ' + e.message, 'error');
+            }
+        }
+
+        function renderPlanList(plans, total, page, pageSize) {
+            const tbody = document.getElementById('planListBody');
+            
+            if (!plans || plans.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="empty-state">暂无数据</td></tr>';
+                document.getElementById('planPagination').innerHTML = '';
+                return;
+            }
+
+            tbody.innerHTML = plans.map(p => {
+                const pct = p.progress_percent || 0;
+                let colorClass = pct < 50 ? 'red' : (pct < 100 ? 'blue' : 'green');
+                const dateRange = p.plan_start_date && p.plan_end_date 
+                    ? `${p.plan_start_date} ~ ${p.plan_end_date}` 
+                    : (p.plan_start_date || '-');
+                return `<tr>
+                    <td>${p.plan_no}</td>
+                    <td>${p.order_no}</td>
+                    <td>${p.product_name}</td>
+                    <td>${p.product_model || '-'}</td>
+                    <td>${p.plan_qty}</td>
+                    <td>${p.completed_qty || 0}</td>
+                    <td>
+                        <div class="progress-bar">
+                            <div class="progress-fill ${colorClass}" style="width:${pct}%"></div>
+                        </div> ${pct}%
+                    </td>
+                    <td>${dateRange}</td>
+                </tr>`;
+            }).join('');
+
+            renderPagination(total, page, pageSize);
+        }
+
+        function renderPagination(total, currentPage, pageSize) {
+            const totalPages = Math.ceil(total / pageSize);
+            if (totalPages <= 1) {
+                document.getElementById('planPagination').innerHTML = '';
+                return;
+            }
+
+            let html = '';
+            if (currentPage > 1) {
+                html += `<div class="page-btn" onclick="loadPlanList(${currentPage - 1})">上一页</div>`;
+            }
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === currentPage) {
+                    html += `<div class="page-btn active">${i}</div>`;
+                } else {
+                    html += `<div class="page-btn" onclick="loadPlanList(${i})">${i}</div>`;
+                }
+            }
+            if (currentPage < totalPages) {
+                html += `<div class="page-btn" onclick="loadPlanList(${currentPage + 1})">下一页</div>`;
+            }
+            document.getElementById('planPagination').innerHTML = html;
+        }
+
+        function resetPlanFilters() {
+            document.getElementById('filterOrderNo').value = '';
+            document.getElementById('filterProduct').value = '';
+            loadPlanList(1);
+        }
+
+        // ==================== Excel导入 (PM-01) ====================
+        function downloadTemplate() {
+            window.open(getApiUrl('production_plan', 'downloadTemplate'), '_blank');
+        }
+
+        async function importFile(input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const res = await fetch(getApiUrl('production_plan', 'importPlans'), {
+                    method: 'POST',
+                    headers: authHeaders(),
+                    body: formData
+                });
+                
+                // 检查响应状态
+                if (res.status === 401 || res.status === 403) {
+                    clearAuth();
+                    window.location.href = '/common/login.html';
+                    return;
+                }
+                
+                // 检查内容类型
+                const contentType = res.headers.get('content-type');
+                if (!contentType || !contentType.includes('application/json')) {
+                    const text = await res.text();
+                    showToast(`服务器错误(${res.status}): ${text.substring(0, 200)}`, 'error');
+                    return;
+                }
+                
+                const data = await res.json();
+
+                if (!res.ok) {
+                    showToast(`导入失败(${res.status}): ${apiErrorMessage(data.detail, '服务器错误')}`, 'error');
+                    return;
+                }
+
+                const errCount = (data.errors && data.errors.length) ? data.errors.length : 0;
+                const planCount = data.created_plan_count || 0;
+                const taskCount = data.created_task_count || 0;
+
+                if (errCount > 0) {
+                    const errorMsg = data.errors.map(e =>
+                        `行${e.row || '?'}: ${e.message}`
+                    ).join('\n');
+                    showToast(`导入完成：计划 ${planCount}，任务 ${taskCount}\n\n错误详情：\n${errorMsg}`, 'error');
+                } else if (planCount === 0 && taskCount === 0) {
+                    showToast('导入未生成任何计划或任务，请检查 Excel 是否有有效数据行', 'error');
+                } else {
+                    showToast(`导入成功：计划 ${planCount}，任务 ${taskCount}`, 'success');
+                    loadPlanList(1);
+                }
+            } catch (e) {
+                showToast('导入失败: ' + e.message, 'error');
+                console.error('Import error:', e);
+            }
+            input.value = '';
+        }
+
+        function exportPlans() {
+            const orderNo = document.getElementById('filterOrderNo').value;
+            const product = document.getElementById('filterProduct').value;
+            const params = new URLSearchParams({
+                order_no: orderNo,
+                product_name: product,
+            });
+            window.open(`${getApiUrl('production_plan', 'exportPlans')}?${params.toString()}`, '_blank');
+        }
+
+        // ==================== 计划日历 (PM-02) ====================
+        let calendarTeams = [], calendarTasks = [], calendarDateLabels = [];
+        let calendarCurrentTaskId = null;
+
+        function parseLocalYmd(ymd) {
+            const [y, m, d] = String(ymd || '').split('-').map(n => parseInt(n, 10));
+            if (!y || !m || !d) return null;
+            return new Date(y, m - 1, d);
+        }
+
+        function formatLocalYmd(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        (function initCalendarDates() {
+            const today = new Date();
+            const startD = new Date(today.getFullYear(), today.getMonth(), 1);
+            const endD = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+            document.getElementById('calendarStartDate').value = formatLocalYmd(startD);
+            document.getElementById('calendarEndDate').value = formatLocalYmd(endD);
+        })();
+
+        async function loadCalendar() {
+            const start = document.getElementById('calendarStartDate').value;
+            const end = document.getElementById('calendarEndDate').value;
+            
+            try {
+                const res = await fetch(`${getApiUrl('production_plan', 'getCalendar')}?start_date=${start}&end_date=${end}`, { 
+                    headers: authHeaders() 
+                });
+                if (res.status === 401 || res.status === 403) {
+                    clearAuth();
+                    window.location.href = '/common/login.html';
+                    return;
+                }
+                const data = await res.json();
+                calendarTeams = data.teams || [];
+                calendarTasks = data.tasks || [];
+                calendarDateLabels = generateDateLabels(start, end);
+                renderGantt();
+            } catch (e) {
+                showToast('甘特图加载失败: ' + e.message, 'error');
+            }
+        }
+
+        function generateDateLabels(start, end) {
+            const labels = [];
+            let d = parseLocalYmd(start);
+            const endD = parseLocalYmd(end);
+            if (!d || !endD) return labels;
+            while (d <= endD) {
+                labels.push(d);
+                d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+            }
+            return labels;
+        }
+
+        function renderGantt() {
+            const header = document.getElementById('calendarTimelineHeader');
+            const chart = document.getElementById('calendarGanttChart');
+            const wrapper = document.getElementById('calendarGanttWrapper');
+            const container = document.getElementById('calendarGanttContainer');
+            
+            const dayCount = calendarDateLabels.length;
+            const dayW = dayCount > 0
+                ? Math.max(60, Math.floor((container.clientWidth - 150) / dayCount))
+                : 60;
+            const rangeStart = calendarDateLabels[0] || null;
+            const gridCols = dayCount > 0 ? `repeat(${dayCount}, ${dayW}px)` : '1fr';
+
+            header.innerHTML = '';
+            const headerTeam = document.createElement('div');
+            headerTeam.className = 'header-team-label';
+            headerTeam.textContent = '班组';
+            header.appendChild(headerTeam);
+
+            const headerCells = document.createElement('div');
+            headerCells.className = 'header-cells';
+            headerCells.style.gridTemplateColumns = gridCols;
+            const weekDays = ['日','一','二','三','四','五','六'];
+            calendarDateLabels.forEach(d => {
+                const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+                const cell = document.createElement('div');
+                cell.className = `timeline-cell ${isWeekend ? 'weekend' : ''}`;
+                cell.innerHTML = `
+                    <div class="date-num">${d.getMonth() + 1}/${d.getDate()}</div>
+                    <div class="weekday">周${weekDays[d.getDay()]}</div>
+                `;
+                headerCells.appendChild(cell);
+            });
+            header.appendChild(headerCells);
+
+            chart.innerHTML = '';
+            calendarTeams.forEach(team => {
+                const row = document.createElement('div');
+                row.className = 'gantt-row';
+
+                const teamLabel = document.createElement('div');
+                teamLabel.className = 'team-label';
+                teamLabel.textContent = team.displayName || team.name || team.code || '-';
+                row.appendChild(teamLabel);
+
+                const timelineCells = document.createElement('div');
+                timelineCells.className = 'timeline-cells';
+                timelineCells.style.gridTemplateColumns = gridCols;
+                // 初始高度设为单行高度，后续会根据泳道数量调整
+                timelineCells.style.minHeight = '60px';
+                calendarDateLabels.forEach(d => {
+                    const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+                    const cell = document.createElement('div');
+                    cell.className = `team-cell ${isWeekend ? 'weekend' : ''}`;
+                    timelineCells.appendChild(cell);
+                });
+                row.appendChild(timelineCells);
+
+                const teamTasks = calendarTasks.filter(t => t.team_code === team.code);
+                // 同一班组同一天可能有多个任务，必须做“泳道”分层，否则会完全重叠看起来像丢任务
+                const laneEndIdx = []; // 每条泳道当前占用到的 endIdx
+                const gridGap = 1; // timelineCells 的 grid gap
+                const tasksForLayout = teamTasks.map(task => {
+                    const taskStart = parseLocalYmd(task.plan_start_date);
+                    const taskEnd = task.plan_end_date ? parseLocalYmd(task.plan_end_date) : taskStart;
+                    if (!taskStart || !rangeStart) return null;
+
+                    // 用日期差计算索引，避免 findIndex 导致 O(n^2) 且跨月/跨区间更稳
+                    const startIdxRaw = Math.floor((taskStart - rangeStart) / 86400000);
+                    const endIdxRaw = taskEnd ? Math.floor((taskEnd - rangeStart) / 86400000) : startIdxRaw;
+                    const startIdx = Math.max(0, startIdxRaw);
+                    const endIdx = Math.min(dayCount - 1, Math.max(startIdx, endIdxRaw));
+                    if (endIdx < 0 || startIdx > dayCount - 1) return null; // 完全不在区间内
+
+                    const daysSpan = Math.max(1, (endIdx - startIdx) + 1);
+                    // width 也需要考虑 gap
+                    const width = daysSpan * dayW + (daysSpan - 1) * gridGap - 8;
+
+                    return { task, startIdx, endIdx, width };
+                }).filter(Boolean).sort((a, b) => a.startIdx - b.startIdx || a.endIdx - b.endIdx);
+
+                tasksForLayout.forEach(({ task, startIdx, endIdx, width }) => {
+                    // 找最靠上的不冲突泳道（startIdx > laneEndIdx）
+                    let lane = 0;
+                    for (; lane < laneEndIdx.length; lane++) {
+                        if (startIdx > laneEndIdx[lane]) break;
+                    }
+                    laneEndIdx[lane] = Math.max(laneEndIdx[lane] ?? -1, endIdx);
+
+                    const card = document.createElement('div');
+                    card.className = `task-card ${task.status || ''}`;
+                    // 卡片定位：需要加上 grid gap 的累积偏移
+                    // 第 N 个格子的位置 = N * dayW + N * gap
+                    const left = startIdx * dayW + startIdx * gridGap + 4;
+                    card.style.left = left + 'px';
+                    card.style.width = width + 'px';
+                    card.style.top = (6 + lane * 60) + 'px';
+                    card.innerHTML = `
+                        <div class="task-card-order">${task.product_name || '-'}${task.product_model ? ' · ' + task.product_model : ''}</div>
+                        <div class="task-card-product">${task.process_name || '-'}  数量：${task.plan_qty || 0}</div>
+                        <div class="task-card-qty">进度：${task.completed_qty || 0}/${task.plan_qty || 0}</div>
+                    `;
+                    card.ondblclick = () => openTaskDateModal(task);
+                    // MVP 阶段暂不启用拖拽功能（二期扩展）
+                    // attachGanttDragHandlers({
+                    //     card,
+                    //     task,
+                    //     timelineCells,
+                    //     dayW,
+                    //     dayCount,
+                    //     rangeStart,
+                    //     lane,
+                    //     startIdx,
+                    //     endIdx,
+                    // });
+                    timelineCells.appendChild(card);
+                });
+
+                // 按泳道数量增高行高，保证所有卡片都可见
+                // lane 步距 60 = 卡片高度 54 + lane 间距 6；行末预留 6px 底部留白
+                const lanes = Math.max(1, laneEndIdx.length);
+                const rowHeight = lanes * 60 + 6;
+                row.style.minHeight = rowHeight + 'px';
+                timelineCells.style.height = rowHeight + 'px';
+                // 关键：设置每个 team-cell 的高度，确保 grid 单元格填满行
+                const teamCells = timelineCells.querySelectorAll('.team-cell');
+                teamCells.forEach(cell => {
+                    cell.style.height = rowHeight + 'px';
+                });
+                chart.appendChild(row);
+            });
+
+            wrapper.style.width = `${150 + dayCount * dayW}px`;
+            container.scrollLeft = 0;
+        }
+
+        function addDays(base, days) {
+            return new Date(base.getFullYear(), base.getMonth(), base.getDate() + days);
+        }
+
+        function clamp(n, min, max) {
+            return Math.max(min, Math.min(max, n));
+        }
+
+        function attachGanttDragHandlers({ card, task, timelineCells, dayW, dayCount, rangeStart, lane, startIdx, endIdx }) {
+            if (!rangeStart) return;
+
+            const laneTop = 6 + lane * 60;
+            const edgePx = 10; // 拖拽边缘检测范围
+
+            function dayIndexFromClientX(clientX) {
+                const rect = timelineCells.getBoundingClientRect();
+                const x = clientX - rect.left;
+                return clamp(Math.floor(x / dayW), 0, dayCount - 1);
+            }
+
+            async function persist(newStartIdx, newEndIdx) {
+                const startDate = formatLocalYmd(addDays(rangeStart, newStartIdx));
+                const endDate = formatLocalYmd(addDays(rangeStart, newEndIdx));
+                try {
+                    // 优先调用 schedule 端点（支持同组任务联动）
+                    // 如果失败，回退到单个任务的 date 端点
+                    try {
+                        const res = await fetch(`${getApiUrl('production_plan', 'updateTaskSchedule')}/${task.id}/schedule`, {
+                            method: 'PUT',
+                            headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ 
+                                plan_start_date: startDate, 
+                                plan_end_date: endDate, 
+                                team_code: task.team_code 
+                            })
+                        });
+                        const data = await res.json();
+                        if (!data.success) {
+                            // schedule 端点失败，尝试 date 端点
+                            throw new Error(apiErrorMessage(data.detail, 'schedule接口失败'));
+                        }
+                    } catch (scheduleErr) {
+                        // 回退到单个任务更新
+                        const res2 = await fetch(`${getApiUrl('production_plan', 'updateTaskDate')}/${task.id}/date`, {
+                            method: 'PUT',
+                            headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ plan_start_date: startDate, plan_end_date: endDate })
+                        });
+                        const data2 = await res2.json();
+                        if (!data2.success) {
+                            showToast(apiErrorMessage(data2.detail, '保存失败'), 'error');
+                        }
+                    }
+                } catch (e) {
+                    if (e.message && !e.message.includes('schedule')) {
+                        showToast('保存失败: ' + e.message, 'error');
+                    }
+                } finally {
+                    // 统一以服务端为准重新渲染（包含泳道/状态等）
+                    loadCalendar();
+                }
+            }
+
+            card.addEventListener('mousedown', (e) => {
+                // 只处理左键
+                if (e.button !== 0) return;
+                e.preventDefault();
+
+                const rect = card.getBoundingClientRect();
+                const offsetX = e.clientX - rect.left;
+                const mode = offsetX <= edgePx ? 'resize-left' : (offsetX >= rect.width - edgePx ? 'resize-right' : 'move');
+
+                // 设置光标样式
+                card.style.cursor = mode === 'move' ? 'move' : 'col-resize';
+
+                const origStart = startIdx;
+                const origEnd = endIdx;
+                const duration = Math.max(0, origEnd - origStart);
+                let curStart = origStart;
+                let curEnd = origEnd;
+
+                function apply() {
+                    const left = curStart * dayW + 4;
+                    const width = (Math.max(1, (curEnd - curStart) + 1) * dayW) - 8;
+                    card.style.left = left + 'px';
+                    card.style.width = width + 'px';
+                    card.style.top = laneTop + 'px';
+                }
+
+                function onMove(ev) {
+                    const idx = dayIndexFromClientX(ev.clientX);
+                    if (mode === 'move') {
+                        curStart = clamp(idx, 0, dayCount - 1 - duration);
+                        curEnd = curStart + duration;
+                    } else if (mode === 'resize-left') {
+                        curStart = clamp(idx, 0, curEnd);
+                    } else if (mode === 'resize-right') {
+                        curEnd = clamp(idx, curStart, dayCount - 1);
+                    }
+                    apply();
+                }
+
+                function onUp() {
+                    window.removeEventListener('mousemove', onMove);
+                    window.removeEventListener('mouseup', onUp);
+                    // 恢复光标样式
+                    card.style.cursor = 'pointer';
+                    if (curStart === origStart && curEnd === origEnd) return;
+                    // 显示保存提示
+                    const modeText = mode === 'move' ? '移动' : (mode === 'resize-left' ? '调整开始日期' : '调整结束日期');
+                    showToast(`正在保存${modeText}...`, 'info');
+                    persist(curStart, curEnd);
+                }
+
+                window.addEventListener('mousemove', onMove);
+                window.addEventListener('mouseup', onUp);
+            });
+        }
+
+        function openTaskDateModal(task) {
+            calendarCurrentTaskId = task.id;
+            document.getElementById('editTaskNo').value = task.task_no || '';
+            document.getElementById('editOrderNo').value = task.order_no || '';
+            document.getElementById('editProduct').value = task.product_name || '';
+            document.getElementById('editProductModel').value = task.product_model || '';
+            document.getElementById('editStartDate').value = task.plan_start_date || '';
+            document.getElementById('editEndDate').value = task.plan_end_date || task.plan_start_date || '';
+            document.getElementById('taskDateOverlay').classList.add('active');
+            document.getElementById('taskDateModal').classList.add('active');
+        }
+
+        function closeTaskDateModal() {
+            document.getElementById('taskDateOverlay').classList.remove('active');
+            document.getElementById('taskDateModal').classList.remove('active');
+        }
+
+        async function saveTaskDate() {
+            const planStartDate = document.getElementById('editStartDate').value;
+            const planEndDate = document.getElementById('editEndDate').value;
+            
+            if (!calendarCurrentTaskId) return;
+            
+            try {
+                const res = await fetch(`${getApiUrl('production_plan', 'updateTaskDate')}/${calendarCurrentTaskId}/date`, {
+                    method: 'PUT',
+                    headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ plan_start_date: planStartDate, plan_end_date: planEndDate })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showToast(`保存失败(${res.status}): ${apiErrorMessage(data.detail, '服务器错误')}`, 'error');
+                    return;
+                }
+                if (data.success) {
+                    showToast('保存成功', 'success');
+                    closeTaskDateModal();
+                    loadCalendar();
+                } else {
+                    showToast(apiErrorMessage(data.detail, '保存失败'), 'error');
+                }
+            } catch(e) {
+                showToast('保存失败: ' + e.message, 'error');
+            }
+        }
+
+        // ==================== 订单排产进度 (PM-04) ====================
+        function openOrderProgressModal() {
+            document.getElementById('orderProgressOverlay').classList.add('active');
+            document.getElementById('orderProgressModal').classList.add('active');
+            loadOrderProgress();
+        }
+
+        function closeOrderProgressModal() {
+            document.getElementById('orderProgressOverlay').classList.remove('active');
+            document.getElementById('orderProgressModal').classList.remove('active');
+        }
+
+        async function loadOrderProgress() {
+            const search = document.getElementById('progressSearch').value;
+            
+            try {
+                const params = new URLSearchParams({
+                    order_no: search,
+                    product_name: search,
+                });
+                const res = await fetch(`${getApiUrl('production_plan', 'orderProgress')}?${params.toString()}`, {
+                    headers: authHeaders()
+                });
+                if (res.status === 401 || res.status === 403) {
+                    clearAuth();
+                    window.location.href = '/common/login.html';
+                    return;
+                }
+                const data = await res.json();
+                renderOrderProgress(data.data || []);
+            } catch (e) {
+                showToast('加载失败: ' + e.message, 'error');
+            }
+        }
+
+        function renderOrderProgress(data) {
+            const tbody = document.getElementById('orderProgressBody');
+            
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="empty-state">暂无数据</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(d => {
+                const pct = d.progress_percent || 0;
+                let colorClass = pct < 50 ? 'red' : (pct < 100 ? 'blue' : 'green');
+                const orderQty = (d.order_qty === null || d.order_qty === undefined) ? '-' : d.order_qty;
+                const unplanned = (d.unplanned_qty === null || d.unplanned_qty === undefined) ? '-' : d.unplanned_qty;
+                return `<tr>
+                    <td>${d.order_no}</td>
+                    <td>${d.product_name}</td>
+                    <td>${orderQty}</td>
+                    <td>${d.planned_qty}</td>
+                    <td>${unplanned}</td>
+                    <td>
+                        <div class="progress-bar">
+                            <div class="progress-fill ${colorClass}" style="width:${pct}%"></div>
+                        </div> ${pct}%
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        function resetProgressSearch() {
+            document.getElementById('progressSearch').value = '';
+            loadOrderProgress();
+        }
+
+    </script>
+</body>
+</html>

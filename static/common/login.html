@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 行业化数字工厂</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary: #1677ff;
+            --primary-dark: #0958d9;
+            --cyan: #08979c;
+            --green: #10b981;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --text-muted: #94a3b8;
+            --line: rgba(148, 163, 184, 0.2);
+        }
+
+        body {
+            min-height: 100vh;
+            color: var(--text-main);
+            font-family: 'Microsoft YaHei', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background:
+                radial-gradient(circle at 10% 12%, rgba(22, 119, 255, 0.12) 0, rgba(22, 119, 255, 0) 30%),
+                radial-gradient(circle at 88% 18%, rgba(8, 151, 156, 0.13) 0, rgba(8, 151, 156, 0) 32%),
+                radial-gradient(circle at 78% 86%, rgba(16, 185, 129, 0.08) 0, rgba(16, 185, 129, 0) 28%),
+                linear-gradient(135deg, #eef6ff 0%, #ffffff 48%, #effcff 100%);
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(22, 119, 255, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(22, 119, 255, 0.035) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.68), transparent 76%);
+        }
+
+        .page {
+            min-height: 100vh;
+            width: min(1180px, calc(100% - 40px));
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: minmax(0, 1.08fr) minmax(360px, 430px);
+            align-items: center;
+            gap: 72px;
+            position: relative;
+            z-index: 1;
+            padding: 42px 0;
+        }
+
+        .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 52px; }
+        .logo { width: 52px; height: 52px; border-radius: 16px; box-shadow: 0 16px 34px rgba(22, 119, 255, 0.16); }
+        .logo-fallback {
+            width: 52px; height: 52px; display: inline-flex; align-items: center; justify-content: center;
+            border-radius: 16px; color: #fff; font-size: 25px; font-weight: 900;
+            background: linear-gradient(135deg, var(--primary), var(--cyan));
+            box-shadow: 0 16px 34px rgba(22, 119, 255, 0.16);
+        }
+        .brand h1 { font-size: 25px; line-height: 1.15; font-weight: 800; color: var(--text-main); letter-spacing: -0.02em; }
+        .brand p { margin-top: 5px; color: var(--text-sub); font-size: 13px; }
+
+        .hero-title { max-width: 580px; font-size: clamp(36px, 4vw, 56px); line-height: 1.12; font-weight: 800; letter-spacing: -0.05em; color: var(--text-main); margin-bottom: 20px; }
+        .hero-title span { color: transparent; background: linear-gradient(90deg, var(--primary), var(--cyan)); -webkit-background-clip: text; background-clip: text; }
+        .hero-desc { max-width: 560px; color: var(--text-sub); font-size: 17px; line-height: 1.85; margin-bottom: 32px; }
+        .feature-list { display: flex; flex-wrap: wrap; gap: 10px; max-width: 560px; }
+        .feature-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 13px; border-radius: 999px; color: #475569; background: rgba(255, 255, 255, 0.7); border: 1px solid var(--line); font-size: 13px; font-weight: 700; box-shadow: 0 10px 22px rgba(15, 23, 42, 0.04); }
+        .feature-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--green); box-shadow: 0 0 12px rgba(16, 185, 129, 0.75); }
+
+        .login-card { position: relative; overflow: hidden; padding: 34px; border-radius: 28px; background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(255, 255, 255, 0.95); box-shadow: 0 26px 80px rgba(15, 23, 42, 0.1); backdrop-filter: blur(18px); }
+        .login-card::before { content: ''; position: absolute; left: 34px; right: 34px; top: 0; height: 3px; background: linear-gradient(90deg, var(--primary), var(--cyan), rgba(22, 119, 255, 0)); border-radius: 0 0 999px 999px; }
+        .login-card::after { content: ''; position: absolute; width: 180px; height: 180px; right: -95px; top: -95px; background: radial-gradient(circle, rgba(22, 119, 255, 0.13), transparent 68%); }
+        .login-content { position: relative; z-index: 1; }
+        .login-title { font-size: 24px; line-height: 1.2; font-weight: 800; color: var(--text-main); margin-bottom: 8px; }
+        .login-subtitle { color: var(--text-sub); font-size: 14px; margin-bottom: 28px; }
+        .form { display: grid; gap: 16px; }
+        .field { position: relative; }
+        .field-icon { position: absolute; left: 15px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: #94a3b8; }
+        .field-icon svg, .security svg { width: 100%; height: 100%; display: block; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+        .field input { width: 100%; height: 48px; padding: 0 16px 0 46px; border-radius: 14px; border: 1px solid rgba(148, 163, 184, 0.2); background: rgba(248, 250, 252, 0.78); color: var(--text-main); font-size: 14px; outline: none; transition: all 0.22s ease; }
+        .field input::placeholder { color: #94a3b8; }
+        .field input:focus { border-color: rgba(22, 119, 255, 0.42); background: #fff; box-shadow: 0 0 0 4px rgba(22, 119, 255, 0.08); }
+        .form-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 2px; }
+        .remember { display: inline-flex; align-items: center; gap: 8px; color: var(--text-sub); font-size: 13px; cursor: pointer; }
+        .remember input { width: 15px; height: 15px; accent-color: var(--primary); }
+        .link { color: var(--primary-dark); font-size: 13px; text-decoration: none; font-weight: 700; }
+        .login-btn { width: 100%; height: 48px; margin-top: 8px; border: 0; border-radius: 14px; color: #fff; background: linear-gradient(135deg, var(--primary), var(--cyan)); font-size: 15px; font-weight: 800; cursor: pointer; box-shadow: 0 18px 36px rgba(22, 119, 255, 0.22); transition: all 0.22s ease; }
+        .login-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 22px 44px rgba(22, 119, 255, 0.26); }
+        .login-btn:disabled { opacity: 0.68; cursor: not-allowed; transform: none; }
+        .error-text { min-height: 20px; color: #dc2626; font-size: 13px; text-align: center; font-weight: 700; }
+        .security { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; margin-top: 24px; padding-top: 22px; border-top: 1px solid rgba(148, 163, 184, 0.14); }
+        .security span { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 12px; }
+        .security svg { width: 14px; height: 14px; }
+
+        /* Dialog styles */
+        .dialog-mask {
+            position: fixed;
+            inset: 0;
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: rgba(15, 23, 42, 0.28);
+            backdrop-filter: blur(8px);
+        }
+        .dialog-mask.hidden { display: none; }
+        .dialog {
+            width: min(640px, calc(100vw - 48px));
+            max-height: min(780px, calc(100vh - 48px));
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.98);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            box-shadow: 0 30px 80px rgba(15, 23, 42, 0.24);
+        }
+        .dialog-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 18px 20px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            background: linear-gradient(135deg, rgba(22, 119, 255, 0.06), rgba(8, 151, 156, 0.04));
+        }
+        .dialog-title { font-size: 18px; font-weight: 900; }
+        .dialog-close {
+            width: 32px; height: 32px; border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(255, 255, 255, 0.84);
+            color: var(--text-sub); font-size: 18px; line-height: 1;
+        }
+        .dialog-body { flex: 1; min-height: 0; overflow: auto; padding: 20px; }
+        .dialog-foot {
+            display: flex; justify-content: flex-end; gap: 10px;
+            padding: 14px 20px;
+            border-top: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(248, 250, 252, 0.86);
+        }
+        .btn {
+            height: 36px; display: inline-flex; align-items: center; justify-content: center;
+            padding: 0 13px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.24);
+            background: rgba(255, 255, 255, 0.72); color: var(--text-main);
+            font-size: 13px; font-weight: 800; transition: all 0.2s ease; cursor: pointer;
+        }
+        .btn.primary {
+            border-color: transparent; color: #fff;
+            background: linear-gradient(135deg, var(--primary), var(--cyan));
+            box-shadow: 0 12px 26px rgba(22, 119, 255, 0.18);
+        }
+        .btn.ghost { color: var(--text-sub); }
+
+        @media (max-width: 920px) { .page { grid-template-columns: 1fr; gap: 32px; padding: 24px 0; } .brand { margin-bottom: 28px; } .hero-title, .hero-desc { max-width: none; } }
+        @media (max-width: 620px) { .page { width: min(100% - 24px, 1180px); } .hero-title { font-size: 34px; } .login-card { padding: 28px 22px; border-radius: 24px; } }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <section class="brand-panel">
+            <div class="brand">
+                <img src="/common/platform-logo.svg" alt="行业化数字工厂 Logo" class="logo" onerror="this.replaceWith(Object.assign(document.createElement('span'), {className: 'logo-fallback', textContent: '维'}));">
+                <div>
+                    <h1>行业化数字工厂</h1>
+                    <p>SmartFactory</p>
+                </div>
+            </div>
+            <h2 class="hero-title">AI 驱动<span>数字化生产</span></h2>
+            <p class="hero-desc">以 AI 协同和 AI 辅助为核心，连接销售、生产、质量、设备等业务场景，支撑企业构建可持续扩展的智能化数字工厂。</p>
+            <div class="feature-list">
+                <span class="feature-pill"><span class="feature-dot"></span>AI 辅助决策</span>
+                <span class="feature-pill"><span class="feature-dot"></span>AI 业务协同</span>
+                <span class="feature-pill"><span class="feature-dot"></span>智能流程驱动</span>
+                <span class="feature-pill"><span class="feature-dot"></span>全域数据联动</span>
+            </div>
+        </section>
+
+        <section class="login-card">
+            <div class="login-content">
+                <h2 class="login-title">欢迎登录</h2>
+                <p class="login-subtitle">请输入账号密码进入数字工厂平台</p>
+                <form class="form" id="loginForm" onsubmit="handleLogin(event)">
+                    <div class="field">
+                        <span class="field-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>
+                        <input type="text" id="username" name="username" placeholder="用户名" value="admin" autocomplete="username">
+                    </div>
+                    <div class="field">
+                        <span class="field-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+                        <input type="password" id="password" name="password" placeholder="密码" value="admin123" autocomplete="current-password">
+                    </div>
+                    <div class="form-row">
+                        <label class="remember"><input type="checkbox"><span>记住我</span></label>
+                        <a href="javascript:void(0)" class="link">忘记密码？</a>
+                    </div>
+                    <button type="submit" class="login-btn" id="loginBtn">登录</button>
+                    <div class="error-text" id="errorText"></div>
+                </form>
+                <div class="security">
+                    <span><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>安全加密</span>
+                    <span><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>权限保护</span>
+                    <span><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>隐私可控</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 忘记密码提示弹窗 -->
+    <div class="dialog-mask hidden" id="forgotDialog" style="z-index: 200;">
+        <div class="dialog" style="width: min(420px, calc(100vw - 48px));" role="dialog" aria-modal="true">
+            <div class="dialog-head">
+                <div>
+                    <div class="dialog-title">忘记密码</div>
+                </div>
+                <button class="dialog-close" type="button" onclick="document.getElementById('forgotDialog').classList.add('hidden')">×</button>
+            </div>
+            <div class="dialog-body" style="padding: 20px;">
+                <p style="font-size: 14px; line-height: 1.8; color: var(--text-sub);">害🫠，谁还没个记性不好的时候~不过这个页面是摆设，重置密码只能找管理员哈。辛苦跑一趟啦！</p>
+            </div>
+            <div class="dialog-foot">
+                <button class="btn primary" type="button" onclick="document.getElementById('forgotDialog').classList.add('hidden')">知道了</button>
+            </div>
+        </div>
+    </div>
+    <script src="/common/api-config.js"></script>
+    <script src="/assets/js/app.js"></script>
+    <script>
+        document.querySelector('.link').addEventListener('click', () => {
+            document.getElementById('forgotDialog').classList.remove('hidden');
+        });
+
+        const errorText = document.getElementById('errorText');
+        const loginBtn = document.getElementById('loginBtn');
+
+        async function handleLogin(event) {
+            event.preventDefault();
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+            if (!username || !password) {
+                errorText.textContent = '请输入用户名和密码';
+                return;
+            }
+            errorText.textContent = '';
+            loginBtn.disabled = true;
+            loginBtn.textContent = '登录中...';
+            try {
+                const resp = await fetch(getApiUrl('platform', 'login'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    throw new Error(apiErrorMessage(data.detail, data.error || '登录失败'));
+                }
+                localStorage.setItem('platform_token', data.token);
+                localStorage.setItem('platform_user', JSON.stringify(data.user || {}));
+                if (data.user && data.user.menu_permissions) {
+                    localStorage.setItem('platform_role', JSON.stringify(data.user.menu_permissions));
+                }
+                const redirect = new URLSearchParams(window.location.search).get('redirect') || '/common/index.html';
+                window.location.href = redirect;
+            } catch (err) {
+                errorText.textContent = err.message || '登录失败，请检查用户名和密码';
+                loginBtn.disabled = false;
+                loginBtn.textContent = '登录';
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') {
+                handleLogin(e);
+            }
+        });
+    </script>
+</body>
+</html>

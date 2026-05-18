@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设备管理 - 行业化数字工厂</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #1677ff;
+            --primary-dark: #0958d9;
+            --cyan: #08979c;
+            --green: #10b981;
+            --red: #ef4444;
+            --orange: #f59e0b;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --text-muted: #94a3b8;
+            --line: rgba(148, 163, 184, 0.22);
+            --card: rgba(255, 255, 255, 0.9);
+        }
+
+        body {
+            height: 100vh;
+            color: var(--text-main);
+            font-family: 'Microsoft YaHei', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background:
+                radial-gradient(circle at 8% 12%, rgba(22, 119, 255, 0.12) 0, rgba(22, 119, 255, 0) 30%),
+                radial-gradient(circle at 90% 10%, rgba(8, 151, 156, 0.12) 0, rgba(8, 151, 156, 0) 32%),
+                linear-gradient(135deg, #eef6ff 0%, #ffffff 48%, #effcff 100%);
+            overflow: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(22, 119, 255, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(22, 119, 255, 0.035) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 78%);
+        }
+
+        button, input, select, textarea {
+            font: inherit;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        .page {
+            width: min(1720px, calc(100% - 48px));
+            height: 100vh;
+            margin: 0 auto;
+            padding: 16px 0;
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+            overflow: hidden;
+        }
+
+        .topbar {
+            min-height: 68px;
+            position: sticky;
+            top: 16px;
+            z-index: 50;
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 12px 16px;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.94);
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+            backdrop-filter: blur(18px);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .logo {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            box-shadow: 0 10px 24px rgba(22, 119, 255, 0.16);
+            background: #fff;
+            padding: 4px;
+        }
+
+        .title-wrap {
+            min-width: 0;
+        }
+
+        .title-line h1 {
+            font-size: 21px;
+            line-height: 1.2;
+            font-weight: 800;
+            color: var(--text-main);
+            white-space: nowrap;
+        }
+
+        .subtitle {
+            margin-top: 3px;
+            color: var(--text-sub);
+            font-size: 12px;
+        }
+
+        .actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .btn {
+            height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 0 12px;
+            border-radius: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            background: rgba(255, 255, 255, 0.72);
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .btn svg {
+            width: 14px;
+            height: 14px;
+            stroke: currentColor;
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .btn:hover {
+            color: var(--primary);
+            border-color: rgba(22, 119, 255, 0.28);
+            background: #fff;
+            transform: translateY(-1px);
+        }
+
+        .btn.primary {
+            border-color: transparent;
+            color: #fff;
+            background: linear-gradient(135deg, var(--primary), #4096ff);
+            box-shadow: 0 2px 0 rgba(5, 32, 84, 0.08);
+        }
+
+        .btn.primary:hover {
+            background: linear-gradient(135deg, #0958d9, var(--primary));
+        }
+
+        .btn.ghost {
+            color: var(--text-sub);
+            background: transparent;
+            border-color: transparent;
+        }
+
+        .btn.ghost:hover {
+            background: rgba(248, 250, 252, 0.8);
+        }
+
+        .btn.danger {
+            color: var(--red);
+            background: rgba(254, 242, 242, 0.86);
+            border-color: rgba(239, 68, 68, 0.18);
+        }
+
+        .btn.danger:hover {
+            background: #fef2f2;
+            border-color: rgba(239, 68, 68, 0.36);
+            color: #dc2626;
+        }
+
+        .main-panel {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            border-radius: 18px;
+            background: var(--card);
+            border: 1px solid rgba(226, 232, 240, 0.86);
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.055);
+            backdrop-filter: blur(14px);
+            overflow: hidden;
+        }
+
+        .tabs {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            padding: 0 18px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            background: rgba(248, 250, 252, 0.4);
+        }
+
+        .tab {
+            height: 44px;
+            display: inline-flex;
+            align-items: center;
+            padding: 0 20px;
+            border-bottom: 2px solid transparent;
+            background: transparent;
+            color: var(--text-sub);
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-radius: 0;
+            border-top-left-radius: 6px;
+            border-top-right-radius: 6px;
+        }
+
+        .tab:hover {
+            color: var(--primary);
+            background: rgba(22, 119, 255, 0.04);
+        }
+
+        .tab.active {
+            color: var(--primary);
+            background: rgba(255, 255, 255, 0.9);
+            border-bottom-color: var(--primary);
+        }
+
+        .panel-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 16px 18px;
+        }
+
+        .filters {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex: 1;
+        }
+
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .filter-label {
+            color: var(--text-sub);
+            font-size: 13px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .select-input {
+            height: 32px;
+            padding: 0 32px 0 12px;
+            border-radius: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main);
+            font-size: 13px;
+            outline: none;
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+            transition: all 0.2s ease;
+        }
+
+        .select-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.08);
+        }
+
+        .select-input:hover {
+            border-color: rgba(22, 119, 255, 0.3);
+        }
+
+        /* Multi-select */
+        .multi-select-wrapper {
+            position: relative;
+            width: 180px;
+        }
+
+        .multi-select {
+            min-height: 32px;
+            padding: 4px 32px 4px 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            align-items: center;
+        }
+
+        .multi-select:hover {
+            border-color: rgba(22, 119, 255, 0.3);
+        }
+
+        .multi-select.focused {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.08);
+        }
+
+        .multi-select-arrow {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 14px;
+            height: 14px;
+            pointer-events: none;
+            transition: transform 0.2s ease;
+        }
+
+        .multi-select-arrow.open {
+            transform: translateY(-50%) rotate(180deg);
+        }
+
+        .multi-select-dropdown {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            max-height: 240px;
+            overflow-y: auto;
+            background: #fff;
+            border-radius: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+            z-index: 100;
+            display: none;
+        }
+
+        .multi-select-dropdown.open {
+            display: block;
+        }
+
+        .multi-select-option {
+            padding: 8px 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-main);
+            transition: background 0.18s ease;
+        }
+
+        .multi-select-option:hover {
+            background: rgba(22, 119, 255, 0.04);
+        }
+
+        .multi-select-option.selected {
+            background: rgba(22, 119, 255, 0.08);
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .multi-select-option input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        .multi-select-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            height: 24px;
+            padding: 0 8px;
+            background: rgba(22, 119, 255, 0.1);
+            color: var(--primary);
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .multi-select-tag-close {
+            width: 14px;
+            height: 14px;
+            cursor: pointer;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .multi-select-tag-close:hover {
+            color: var(--primary-dark);
+        }
+
+        .multi-select-placeholder {
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .search-box {
+            width: min(100%, 300px);
+            position: relative;
+        }
+
+        .search-box input {
+            width: 100%;
+            height: 32px;
+            padding: 0 14px 0 36px;
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 6px;
+            color: var(--text-main);
+            font-size: 13px;
+            outline: none;
+            transition: all 0.22s ease;
+        }
+
+        .search-box input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.08);
+            background: #fff;
+        }
+
+        .search-box input:hover {
+            border-color: rgba(22, 119, 255, 0.3);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            width: 14px;
+            height: 14px;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            z-index: 1;
+        }
+
+        .search-icon svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            stroke: currentColor;
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .table-wrapper {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            padding: 0 18px 18px;
+        }
+
+        .equipment-table {
+            width: 100%;
+            border-collapse: collapse;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(255, 255, 255, 0.76);
+        }
+
+        .equipment-table th, .equipment-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            text-align: left;
+            vertical-align: middle;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .equipment-table th {
+            color: var(--text-muted);
+            background: rgba(248, 250, 252, 0.6);
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .equipment-table td {
+            color: var(--text-sub);
+        }
+
+        .equipment-table tbody tr {
+            transition: background 0.18s ease;
+        }
+
+        .equipment-table tbody tr:hover {
+            background: rgba(22, 119, 255, 0.04);
+        }
+
+        .equipment-number {
+            color: var(--text-main);
+            font-weight: 900;
+            cursor: pointer;
+        }
+
+        .equipment-number:hover {
+            color: var(--primary);
+            text-decoration: underline;
+        }
+
+        .action-btns {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .action-btn {
+            height: 28px;
+            padding: 0 10px;
+            border-radius: 4px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: #fff;
+            color: var(--text-sub);
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.18s ease;
+            cursor: pointer;
+        }
+
+        .action-btn:hover {
+            color: var(--primary);
+            border-color: rgba(22, 119, 255, 0.28);
+            background: rgba(22, 119, 255, 0.04);
+        }
+
+        .action-btn.danger {
+            color: var(--red);
+            border-color: rgba(239, 68, 68, 0.18);
+            background: transparent;
+        }
+
+        .action-btn.danger:hover {
+            background: rgba(254, 242, 242, 0.86);
+            border-color: rgba(239, 68, 68, 0.36);
+        }
+
+        /* Dialog */
+        .dialog-mask {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .dialog-mask.hidden {
+            display: none;
+        }
+
+        .dialog {
+            width: min(720px, calc(100% - 48px));
+            max-height: calc(100vh - 96px);
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.98);
+            box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .dialog.wide {
+            width: min(960px, calc(100% - 48px));
+        }
+
+        .dialog-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 16px 20px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .dialog-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .dialog-close {
+            width: 28px;
+            height: 28px;
+            border-radius: 4px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(248, 250, 252, 0.6);
+            color: var(--text-sub);
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .dialog-close:hover {
+            color: var(--red);
+            border-color: rgba(239, 68, 68, 0.28);
+            background: #fef2f2;
+        }
+
+        .dialog-body {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            padding: 20px;
+        }
+
+        .dialog-foot {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 12px 20px;
+            border-top: 1px solid rgba(148, 163, 184, 0.12);
+            background: rgba(248, 250, 252, 0.4);
+        }
+
+        /* Form */
+        .form-section {
+            margin-bottom: 24px;
+        }
+
+        .form-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .form-section-title {
+            font-size: 14px;
+            font-weight: 900;
+            color: var(--text-main);
+            margin-bottom: 16px;
+            padding-left: 12px;
+            border-left: 3px solid var(--primary);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .form-item {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-item.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .form-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-main);
+            margin-bottom: 6px;
+        }
+
+        .form-label .required {
+            color: var(--red);
+            margin-left: 2px;
+        }
+
+        .form-input {
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main);
+            font-size: 13px;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        .form-input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.08);
+        }
+
+        .form-input:hover {
+            border-color: rgba(22, 119, 255, 0.3);
+        }
+
+        .form-input:disabled {
+            background: rgba(241, 245, 249, 0.8);
+            color: var(--text-muted);
+            cursor: not-allowed;
+        }
+
+        textarea.form-input {
+            min-height: 80px;
+            padding: 8px 12px;
+            resize: vertical;
+            line-height: 1.5;
+        }
+
+        /* Detail */
+        .detail-section {
+            margin-bottom: 24px;
+        }
+
+        .detail-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .detail-section-title {
+            font-size: 14px;
+            font-weight: 900;
+            color: var(--text-main);
+            margin-bottom: 16px;
+            padding-left: 12px;
+            border-left: 3px solid var(--primary);
+        }
+
+        .detail-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .detail-item {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .detail-label {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--text-muted);
+        }
+
+        .detail-value {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        /* History Table */
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(255, 255, 255, 0.6);
+        }
+
+        .history-table th, .history-table td {
+            padding: 12px 14px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            text-align: left;
+            font-size: 13px;
+        }
+
+        .history-table th {
+            color: var(--text-muted);
+            background: rgba(248, 250, 252, 0.9);
+            font-weight: 900;
+        }
+
+        .history-table td {
+            color: var(--text-sub);
+        }
+
+        .history-table tbody tr:hover {
+            background: rgba(22, 119, 255, 0.04);
+        }
+
+        /* Tags */
+        .type-tag {
+            display: inline-flex;
+            align-items: center;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .type-tag.inspection {
+            color: var(--primary);
+            background: rgba(22, 119, 255, 0.08);
+        }
+
+        .type-tag.maintenance {
+            color: var(--green);
+            background: rgba(16, 185, 129, 0.08);
+        }
+
+        .result-tag {
+            display: inline-flex;
+            align-items: center;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .result-tag.normal {
+            color: var(--green);
+            background: rgba(16, 185, 129, 0.08);
+        }
+
+        .result-tag.abnormal {
+            color: var(--red);
+            background: rgba(239, 68, 68, 0.08);
+        }
+
+        .result-tag.completed {
+            color: var(--cyan);
+            background: rgba(8, 151, 156, 0.08);
+        }
+
+        .status-tag {
+            display: inline-flex;
+            align-items: center;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .status-tag.active {
+            color: var(--green);
+            background: rgba(16, 185, 129, 0.08);
+        }
+
+        .status-tag.inactive {
+            color: var(--text-muted);
+            background: rgba(148, 163, 184, 0.12);
+        }
+
+        /* Empty State */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 64px 20px;
+            color: var(--text-sub);
+        }
+
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+        }
+
+        .empty-state-title {
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--text-main);
+            margin-bottom: 8px;
+        }
+
+        .empty-state-desc {
+            font-size: 13px;
+            color: var(--text-sub);
+        }
+
+        .tab-content {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <!-- Topbar -->
+        <header class="topbar">
+            <div class="brand">
+                <img src="/common/platform-logo.svg" alt="Logo" class="logo">
+                <div class="title-wrap">
+                    <div class="title-line">
+                        <h1>设备管理</h1>
+                    </div>
+                    <div class="subtitle">设备台账与维保模板管理</div>
+                </div>
+            </div>
+            <div class="actions">
+                <button class="btn ghost" type="button" onclick="window.location.href='/common/index.html'">
+                    <svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+                    返回门户
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Panel -->
+        <section class="main-panel">
+            <!-- Tabs -->
+            <div class="tabs">
+                <div class="tab active" data-tab="equipment">设备档案</div>
+                <div class="tab" data-tab="template">维保模板</div>
+            </div>
+
+            <!-- Equipment Tab -->
+            <div class="tab-content" id="equipmentTab">
+                <div class="panel-toolbar">
+                    <div class="filters">
+                        <div class="search-box">
+                            <input type="text" id="equipmentSearch" placeholder="搜索设备名称、类型、型号、工序，回车查询">
+                            <span class="search-icon">
+                                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                            </span>
+                        </div>
+                    </div>
+                    <button class="btn primary" type="button" id="addEquipmentBtn">
+                        <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                        新增设备
+                    </button>
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="equipment-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 20%;">设备名称</th>
+                                <th style="width: 15%;">设备类型</th>
+                                <th style="width: 20%;">设备型号</th>
+                                <th style="width: 25%;">所属工序</th>
+                                <th style="width: 120px; text-align: left;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="equipmentList">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Template Tab -->
+            <div class="tab-content hidden" id="templateTab">
+                <div class="panel-toolbar">
+                    <div class="filters">
+                        <div class="search-box">
+                            <input type="text" id="templateSearch" placeholder="搜索模板名称、模板编号">
+                            <span class="search-icon">
+                                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="equipment-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 18%;">模板编号</th>
+                                <th style="width: 22%;">模板名称</th>
+                                <th style="width: 12%;">类别</th>
+                                <th style="width: 12%;">维保周期</th>
+                                <th style="width: 20%;">设备类型</th>
+                                <th style="width: 10%;">状态</th>
+                                <th style="width: 80px; text-align: left;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="templateList">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Add/Edit Equipment Dialog -->
+    <div class="dialog-mask hidden" id="equipmentDialog">
+        <div class="dialog">
+            <div class="dialog-head">
+                <div class="dialog-title" id="equipmentDialogTitle">新增设备</div>
+                <button class="dialog-close" type="button" data-close-equipment>×</button>
+            </div>
+            <div class="dialog-body">
+                <form id="equipmentForm" onsubmit="saveEquipment(event)">
+                    <input type="hidden" id="editEquipmentId">
+                    <div class="form-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px;">
+                        <div class="form-item">
+                            <label class="form-label">设备名称<span class="required">*</span></label>
+                            <input type="text" class="form-input" id="equipmentName" required placeholder="请输入设备名称">
+                        </div>
+                        <div class="form-item">
+                            <label class="form-label">设备类型<span class="required">*</span></label>
+                            <select class="form-input" id="equipmentType" required>
+                            </select>
+                        </div>
+                        <div class="form-item">
+                            <label class="form-label">设备型号</label>
+                            <input type="text" class="form-input" id="equipmentModel" placeholder="请输入设备型号">
+                        </div>
+                        <div class="form-item">
+                            <label class="form-label">所属工序<span class="required">*</span></label>
+                            <select class="form-input" id="equipmentProcess" required>
+                            </select>
+                        </div>
+                        <div class="form-item full-width">
+                            <label class="form-label">说明</label>
+                            <textarea class="form-input" id="equipmentRemark" placeholder="请输入设备说明信息" style="min-height: 90px; width: 100%;"></textarea>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="dialog-foot">
+                <button class="btn" type="button" data-close-equipment>取消</button>
+                <button class="btn primary" type="button" id="saveEquipmentBtn">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Equipment Detail Dialog -->
+    <div class="dialog-mask hidden" id="detailDialog">
+        <div class="dialog wide">
+            <div class="dialog-head">
+                <div class="dialog-title" id="detailDialogTitle">设备详情</div>
+                <button class="dialog-close" type="button" data-close-detail>×</button>
+            </div>
+            <div class="dialog-body">
+                <div class="detail-section">
+                    <div class="detail-section-title">基本信息</div>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 13px; font-weight: 600; margin-bottom: 6px;">设备编号</div>
+                            <div class="detail-value" id="detailNumber" style="color: var(--primary); font-weight: 600;"></div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 13px; font-weight: 600; margin-bottom: 6px;">设备名称</div>
+                            <div class="detail-value" id="detailName"></div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 13px; font-weight: 600; margin-bottom: 6px;">设备类型</div>
+                            <div class="detail-value" id="detailType"></div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 13px; font-weight: 600; margin-bottom: 6px;">设备型号</div>
+                            <div class="detail-value" id="detailModel"></div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 13px; font-weight: 600; margin-bottom: 6px;">所属工序</div>
+                            <div class="detail-value" id="detailProcess"></div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 13px; font-weight: 600; margin-bottom: 6px;">说明</div>
+                            <div class="detail-value" id="detailRemark" style="font-weight: 600; color: var(--text-sub); line-height: 1.5;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <div class="detail-section-title">设备履历</div>
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 15%;">执行时间</th>
+                                <th style="width: 10%;">执行结果</th>
+                                <th style="width: 28%;">执行说明</th>
+                                <th style="width: 10%;">类型</th>
+                                <th style="width: 18%;">关联单号</th>
+                                <th style="width: 9%;">执行人</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyList">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="dialog-foot">
+                <button class="btn" type="button" data-close-detail>关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Template Detail Dialog -->
+    <div class="dialog-mask hidden" id="templateDialog">
+        <div class="dialog wide">
+            <div class="dialog-head">
+                <div class="dialog-title" id="templateDialogTitle">模板详情</div>
+                <button class="dialog-close" type="button" data-close-template>×</button>
+            </div>
+            <div class="dialog-body">
+                <div class="detail-section">
+                    <div class="detail-section-title">基本信息</div>
+                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 13px; font-weight: 600; margin-bottom: 6px;">模板编号</div>
+                            <div class="detail-value" id="templateCode"></div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 13px; font-weight: 600; margin-bottom: 6px;">模板名称</div>
+                            <div class="detail-value" id="templateName"></div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 13px; font-weight: 600; margin-bottom: 6px;">模板类别</div>
+                            <div class="detail-value" id="templateType"></div>
+                        </div>
+                        <div>
+                            <div style="color: var(--text-muted); font-size: 13px; font-weight: 600; margin-bottom: 6px;">适用设备类型</div>
+                            <div class="detail-value" id="templateEquipment"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <div class="detail-section-title">维保项目</div>
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 8%;">序号</th>
+                                <th style="width: 20%;">项目名</th>
+                                <th style="width: 30%;">项目内容</th>
+                                <th style="width: 22%;">标准</th>
+                                <th style="width: 20%;">完成类型</th>
+                            </tr>
+                        </thead>
+                        <tbody id="templateItems">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="dialog-foot">
+                <button class="btn" type="button" data-close-template>关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Dialog -->
+    <div class="dialog-mask hidden" id="deleteDialog">
+        <div class="dialog" style="max-width: 420px;">
+            <div class="dialog-head">
+                <div class="dialog-title">确认删除</div>
+                <button class="dialog-close" type="button" data-close-delete>×</button>
+            </div>
+            <div class="dialog-body">
+                <div style="display: flex; gap: 16px; align-items: flex-start;">
+                    <div style="flex-shrink: 0; width: 48px; height: 48px; border-radius: 50%; background: rgba(239, 68, 68, 0.1); display: flex; align-items: center; justify-content: center;">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--red);">
+                            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                            <line x1="12" y1="9" x2="12" y2="13"/>
+                            <line x1="12" y1="17" x2="12.01" y2="17"/>
+                        </svg>
+                    </div>
+                    <div style="flex: 1;">
+                        <div style="font-size: 14px; color: var(--text-main); line-height: 1.5;">
+                            删除设备"<span id="deleteEquipmentName" style="color: var(--primary); font-weight: 600;"></span>"后，历史记录将保留，此操作无法撤销。
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="dialog-foot">
+                <button class="btn" type="button" data-close-delete>取消</button>
+                <button class="btn danger" type="button" id="confirmDeleteBtn">确认删除</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/common/api-config.js"></script>
+    <script src="/common/auth-guard.js"></script>
+    <script src="/assets/js/dialog.js"></script>
+    <script src="/assets/js/app.js"></script>
+    <script>
+        requireLogin();
+
+        let cfg = {}, equipments = [], templates = [];
+        const $ = id => document.getElementById(id);
+        const api = e => getApiUrl('equipment', e);
+        const h = () => ({ 'Content-Type': 'application/json', ...authHeaders() });
+
+        async function req(url, opt = {}) {
+            const r = await fetch(url, { headers: h(), ...opt });
+            if (r.status === 401 || r.status === 403) { clearAuth(); location.href = '/common/login.html'; return; }
+            const d = await r.json();
+            assertApiOk(r, d, '请求失败');
+            return d;
+        }
+
+        function toast(m, type = 'success') { showToast(m, type); }
+
+        // ========== Tab 切换 ==========
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                const tabName = tab.dataset.tab;
+                $('equipmentTab').classList.toggle('hidden', tabName !== 'equipment');
+                $('templateTab').classList.toggle('hidden', tabName !== 'template');
+                load();
+            });
+        });
+
+        async function init() {
+            await initPermissions();
+            cfg = (await req(api('config'))).data || {};
+
+            load();
+        }
+
+        async function load() {
+            const activeTab = document.querySelector('.tab.active').dataset.tab;
+            if (activeTab === 'equipment') loadEquipment();
+            else loadTemplates();
+        }
+
+        // ========== 设备档案 ==========
+        async function loadEquipment() {
+            const search = $('equipmentSearch')?.value?.trim() || '';
+            const params = new URLSearchParams();
+            if (search) params.set('search', search);
+
+            try {
+                const res = await req(api('equipments') + '?' + params.toString());
+                equipments = res.data || [];
+            } catch (e) {
+                console.error('加载设备列表失败:', e);
+                equipments = [];
+            }
+
+            $('equipmentList').innerHTML = equipments.map(r => `
+                <tr>
+                    <td><span class="equipment-number" data-id="${r.id}">${r.name}</span></td>
+                    <td>${r.equipment_type}</td>
+                    <td>${r.model || '-'}</td>
+                    <td><span class="type-tag inspection">${r.process}</span></td>
+                    <td>
+                        <div class="action-btns">
+                            <button class="action-btn" type="button" data-detail="${r.id}">详情</button>
+                            <button class="action-btn" type="button" data-edit="${r.id}">编辑</button>
+                            <button class="action-btn danger" type="button" data-delete="${r.id}">删除</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('') || `<tr><td colspan="5" style="text-align:center;padding:64px 20px;color:var(--text-sub)">
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--text-muted);margin-bottom:16px">
+                    <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>
+                </svg>
+                <div style="font-size:15px;font-weight:800;color:var(--text-main);margin-bottom:8px">暂无设备</div>
+                <div style="font-size:13px">点击"新增设备"添加第一台设备</div>
+            </td></tr>`;
+
+            bindEquipmentEvents();
+        }
+
+        function bindEquipmentEvents() {
+            // 点击设备名称查看详情
+            document.querySelectorAll('.equipment-number').forEach(span => {
+                span.addEventListener('click', () => showEquipDetail(parseInt(span.dataset.id)));
+            });
+
+            // 详情按钮
+            document.querySelectorAll('[data-detail]').forEach(btn => {
+                btn.addEventListener('click', () => showEquipDetail(parseInt(btn.dataset.detail)));
+            });
+
+            // 编辑按钮
+            document.querySelectorAll('[data-edit]').forEach(btn => {
+                btn.addEventListener('click', () => openEquipForm(equipments.find(x => x.id === parseInt(btn.dataset.edit))));
+            });
+
+            // 删除按钮
+            document.querySelectorAll('[data-delete]').forEach(btn => {
+                btn.addEventListener('click', () => openDeleteDialog(parseInt(btn.dataset.delete)));
+            });
+        }
+
+        function showEquipDetail(id) {
+            const r = equipments.find(x => x.id === id);
+            if (!r) return;
+
+            $('detailDialogTitle').textContent = '设备详情';
+            $('detailNumber').textContent = r.equipment_no;
+            $('detailName').textContent = r.name;
+            $('detailType').textContent = r.equipment_type;
+            $('detailModel').textContent = r.model || '-';
+            $('detailProcess').innerHTML = `<span class="type-tag inspection">${r.process}</span>`;
+            $('detailRemark').textContent = r.remark || '-';
+
+            // 加载履历
+            loadEquipmentHistory(id);
+
+            $('detailDialog').classList.remove('hidden');
+        }
+
+        async function loadEquipmentHistory(id) {
+            try {
+                const res = await req(api('equipments') + '/' + id + '/history');
+                const tasks = res.tasks || [];
+                const orders = res.work_orders || [];
+
+                // 点检/保养任务 → 履历记录
+                const taskHistory = tasks.map(t => {
+                    // 从 results 中提取异常信息
+                    const results = t.results || [];
+                    const hasAbnormal = results.some(r => r.result === '异常');
+                    return {
+                        time: t.completed_at?.split('T')[0] || t.plan_date || '-',
+                        result: hasAbnormal ? '异常' : '正常',
+                        desc: t.remark || '-',
+                        type: t.task_type,
+                        orderNo: t.task_no || '-',
+                        executor: t.executor || '-'
+                    };
+                });
+
+                // 维修工单 → 履历记录
+                const orderHistory = orders.map(o => ({
+                    time: o.completed_at?.split('T')[0] || o.created_at?.split('T')[0] || '-',
+                    result: o.status === '已完成' ? '已完成' : '处理中',
+                    desc: o.repair_record || o.fault_description || '-',
+                    type: '维修',
+                    orderNo: o.work_order_no || '-',
+                    executor: o.handler || '-'
+                }));
+
+                const history = [...taskHistory, ...orderHistory].sort((a, b) => b.time.localeCompare(a.time));
+
+                $('historyList').innerHTML = history.map(h => {
+                    const resultClass = h.result === '正常' ? 'normal' : h.result === '异常' ? 'abnormal' : 'completed';
+                    const typeClass = h.type === '点检' ? 'inspection' : 'maintenance';
+                    return `<tr>
+                        <td>${h.time}</td>
+                        <td><span class="result-tag ${resultClass}">${h.result}</span></td>
+                        <td>${h.desc}</td>
+                        <td><span class="type-tag ${typeClass}">${h.type}</span></td>
+                        <td>${h.orderNo}</td>
+                        <td>${h.executor}</td>
+                    </tr>`;
+                }).join('') || '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-muted)">暂无履历记录</td></tr>';
+            } catch (e) {
+                console.warn('加载履历失败:', e);
+                $('historyList').innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-muted)">暂无履历记录</td></tr>';
+            }
+        }
+
+        function openEquipForm(r) {
+            $('equipmentDialogTitle').textContent = r ? '编辑设备' : '新增设备';
+            $('editEquipmentId').value = r?.id || '';
+            $('equipmentName').value = r?.name || '';
+            $('equipmentModel').value = r?.model || '';
+            $('equipmentRemark').value = r?.remark || '';
+
+            // 填充设备类型下拉
+            $('equipmentType').innerHTML = '<option value="">请选择</option>' +
+                (cfg.equipment_types || []).map(x => `<option ${r?.equipment_type === x ? 'selected' : ''}>${x}</option>`).join('');
+
+            // 填充工序下拉
+            $('equipmentProcess').innerHTML = '<option value="">请选择</option>' +
+                (cfg.processes || []).map(x => `<option ${r?.process === x ? 'selected' : ''}>${x}</option>`).join('');
+
+            $('equipmentDialog').classList.remove('hidden');
+        }
+
+        async function saveEquipment(ev) {
+            ev.preventDefault();
+            try {
+                const id = $('editEquipmentId').value;
+                const body = {
+                    name: $('equipmentName').value,
+                    model: $('equipmentModel').value || null,
+                    equipment_type: $('equipmentType').value,
+                    process: $('equipmentProcess').value,
+                    remark: $('equipmentRemark').value || null
+                };
+                await req(id ? api('equipments') + '/' + id : api('equipments'), {
+                    method: id ? 'PUT' : 'POST',
+                    body: JSON.stringify(body)
+                });
+                toast('保存成功');
+                $('equipmentDialog').classList.add('hidden');
+                loadEquipment();
+            } catch (e) {
+                toast('保存失败：' + e.message);
+            }
+        }
+
+        function openDeleteDialog(id) {
+            const r = equipments.find(x => x.id === id);
+            if (!r) return;
+            $('deleteEquipmentName').textContent = r.name;
+            $('deleteDialog').dataset.targetId = id;
+            $('deleteDialog').classList.remove('hidden');
+        }
+
+        async function confirmDelete() {
+            const id = parseInt($('deleteDialog').dataset.targetId);
+            if (!id) return;
+            try {
+                await req(api('equipments') + '/' + id, { method: 'DELETE' });
+                toast('删除成功');
+                $('deleteDialog').classList.add('hidden');
+                loadEquipment();
+            } catch (e) {
+                toast('删除失败：' + e.message);
+            }
+        }
+
+        // ========== 维保模板 ==========
+        async function loadTemplates() {
+            const search = $('templateSearch')?.value?.trim()?.toLowerCase() || '';
+
+            // 从 API 获取模板数据
+            try {
+                const res = await req(api('templates'));
+                templates = res.data || [];
+            } catch (e) {
+                console.error('加载模板列表失败:', e);
+                templates = [];
+            }
+
+            let filtered = templates;
+            if (search) {
+                filtered = templates.filter(r =>
+                    r.templateName.toLowerCase().includes(search) ||
+                    r.templateId.toLowerCase().includes(search)
+                );
+            }
+
+            $('templateList').innerHTML = filtered.map(r => {
+                const statusClass = r.status === '启用' ? 'active' : 'inactive';
+                const typeClass = r.type === '点检' ? 'inspection' : 'maintenance';
+                return `<tr>
+                    <td>${r.templateId}</td>
+                    <td>${r.templateName}</td>
+                    <td><span class="type-tag ${typeClass}">${r.type}</span></td>
+                    <td>${r.cycle}</td>
+                    <td>${(r.applicableEquipment || []).join('、')}</td>
+                    <td><span class="status-tag ${statusClass}">${r.status === '启用' ? '生效' : '失效'}</span></td>
+                    <td><button class="action-btn" type="button" data-view-template="${r.templateId}">详情</button></td>
+                </tr>`;
+            }).join('') || '<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-muted)">暂无模板</td></tr>';
+
+            // 绑定模板详情事件
+            document.querySelectorAll('[data-view-template]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const t = templates.find(x => x.templateId === btn.dataset.viewTemplate);
+                    if (t) showTplDetail(t);
+                });
+            });
+        }
+
+        function showTplDetail(r) {
+            $('templateDialogTitle').textContent = r.templateName;
+            $('templateCode').textContent = r.templateId;
+            $('templateName').textContent = r.templateName;
+            $('templateType').innerHTML = `<span class="type-tag ${r.type === '点检' ? 'inspection' : 'maintenance'}">${r.type}</span>`;
+            $('templateEquipment').textContent = (r.applicableEquipment || []).join('、');
+
+            $('templateItems').innerHTML = (r.items || []).map((item, n) => `
+                <tr>
+                    <td>${n + 1}</td>
+                    <td>${item.name}</td>
+                    <td>${item.content || item.name}</td>
+                    <td>${item.standard || '-'}</td>
+                    <td><span class="type-tag ${item.type === '定量' ? 'inspection' : 'maintenance'}">${item.type || '定性'}</span></td>
+                </tr>
+            `).join('') || '<tr><td colspan="5" style="text-align:center;padding:40px;color:var(--text-muted)">暂无项目</td></tr>';
+
+            $('templateDialog').classList.remove('hidden');
+        }
+
+        // ========== 事件绑定 ==========
+        $('addEquipmentBtn').addEventListener('click', () => openEquipForm(null));
+
+        document.querySelectorAll('[data-close-equipment]').forEach(btn => {
+            btn.addEventListener('click', () => $('equipmentDialog').classList.add('hidden'));
+        });
+
+        // 搜索框回车查询
+        $('equipmentSearch')?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                loadEquipment();
+            }
+        });
+
+        document.querySelectorAll('[data-close-detail]').forEach(btn => {
+            btn.addEventListener('click', () => $('detailDialog').classList.add('hidden'));
+        });
+
+        document.querySelectorAll('[data-close-template]').forEach(btn => {
+            btn.addEventListener('click', () => $('templateDialog').classList.add('hidden'));
+        });
+
+        document.querySelectorAll('[data-close-delete]').forEach(btn => {
+            btn.addEventListener('click', () => $('deleteDialog').classList.add('hidden'));
+        });
+
+        $('confirmDeleteBtn').addEventListener('click', confirmDelete);
+
+        // 搜索（输入时防抖查询）
+        let searchTimer = null;
+        $('templateSearch')?.addEventListener('input', () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => loadTemplates(), 300);
+        });
+
+        // 点击遮罩关闭
+        ['equipmentDialog', 'detailDialog', 'templateDialog', 'deleteDialog'].forEach(id => {
+            $(id).addEventListener('click', (e) => {
+                if (e.target === $(id)) $(id).classList.add('hidden');
+            });
+        });
+
+        // 导出全局函数
+        Object.assign(window, { load, loadEquipment, loadTemplates, showEquipDetail, openEquipForm, saveEquipment, confirmDelete, showTplDetail });
+
+        init().catch(e => {
+            document.querySelector('.page').innerHTML = '<div style="text-align:center;padding:60px;color:var(--red)">❌ 页面初始化失败：' + e.message + '</div>';
+            console.error(e);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+:root {
+  --bg: #0b1020;
+  --panel: #121a30;
+  --panel-2: #18213b;
+  --text: #e6ecff;
+  --muted: #9fb0d9;
+  --line: #2b3a63;
+  --primary: #4f7cff;
+  --primary-2: #34d3ff;
+  --danger: #ff5c7a;
+  --ok: #28d0a1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: radial-gradient(1000px 500px at 20% -10%, #1c2a52 0%, var(--bg) 60%);
+  color: var(--text);
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.page {
+  width: 100%;
+  min-height: 100vh;
+}
+
+.container {
+  width: min(1200px, 92vw);
+  margin: 0 auto;
+}
+
+.panel {
+  background: linear-gradient(180deg, rgba(24, 33, 59, 0.92) 0%, rgba(18, 26, 48, 0.92) 100%);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+}
+
+.btn {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 100%);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn.secondary {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.btn.danger {
+  background: transparent;
+  border-color: #633347;
+  color: #ffc5d0;
+}
+
+.field {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #10172d;
+  color: var(--text);
+  padding: 10px 12px;
+}
+
+/* 下拉框选项样式 - 确保在所有深色背景下可见 */
+select option {
+  background-color: #1a1a2e;
+  color: #ffffff;
+}
+
+.label {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 6px;
+  display: inline-block;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #101a31;
+  z-index: 9999;
+}
+
+.toast.ok {
+  border-color: #245c4e;
+}
+
+.toast.err {
+  border-color: #6f3243;
+}

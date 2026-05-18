@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能下单 - 行业化数字工厂</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary: #1677ff;
+            --primary-dark: #0958d9;
+            --cyan: #08979c;
+            --green: #10b981;
+            --red: #ef4444;
+            --amber: #f59e0b;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --text-muted: #94a3b8;
+            --line: rgba(148, 163, 184, 0.22);
+            --card: rgba(255, 255, 255, 0.9);
+            --soft: rgba(248, 250, 252, 0.82);
+        }
+
+        body {
+            height: 100vh;
+            color: var(--text-main);
+            font-family: 'Microsoft YaHei', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background:
+                radial-gradient(circle at 8% 12%, rgba(22, 119, 255, 0.12) 0, rgba(22, 119, 255, 0) 30%),
+                radial-gradient(circle at 90% 10%, rgba(8, 151, 156, 0.12) 0, rgba(8, 151, 156, 0) 32%),
+                linear-gradient(135deg, #eef6ff 0%, #ffffff 48%, #effcff 100%);
+            overflow: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(22, 119, 255, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(22, 119, 255, 0.035) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 78%);
+        }
+
+        button, input, select, textarea { font: inherit; }
+        button { cursor: pointer; }
+
+        .page {
+            width: min(1720px, calc(100% - 48px));
+            height: 100vh;
+            margin: 0 auto;
+            padding: 16px 0;
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+            overflow: hidden;
+        }
+
+        /* ===== Topbar ===== */
+        .topbar {
+            min-height: 68px;
+            position: sticky;
+            top: 16px;
+            z-index: 50;
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 12px 16px;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.94);
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+            backdrop-filter: blur(18px);
+        }
+
+        .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        .logo { width: 38px; height: 38px; border-radius: 12px; box-shadow: 0 10px 24px rgba(22, 119, 255, 0.16); background: #fff; padding: 4px; }
+        .title-line h1 { font-size: 21px; line-height: 1.2; font-weight: 800; color: var(--text-main); white-space: nowrap; }
+        .subtitle { margin-top: 3px; color: var(--text-sub); font-size: 12px; }
+        .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+
+        .btn {
+            height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 0 13px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            background: rgba(255, 255, 255, 0.72);
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 800;
+            transition: all 0.2s ease;
+        }
+
+        .btn svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+        .btn:hover { color: var(--primary-dark); border-color: rgba(22, 119, 255, 0.28); background: #fff; transform: translateY(-1px); }
+        .btn.primary { border-color: transparent; color: #fff; background: linear-gradient(135deg, var(--primary), var(--cyan)); box-shadow: 0 12px 26px rgba(22, 119, 255, 0.18); }
+        .btn.ghost { color: var(--text-sub); }
+        .btn.danger { color: var(--red); background: rgba(254, 242, 242, 0.86); border-color: rgba(239, 68, 68, 0.18); }
+        .btn.danger:hover { background: #fef2f2; border-color: rgba(239, 68, 68, 0.36); color: #dc2626; }
+        .btn.green { color: var(--green); background: rgba(16, 185, 129, 0.08); border-color: rgba(16, 185, 129, 0.18); }
+        .btn.green:hover { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.3); }
+        .btn:disabled { opacity: 0.52; cursor: not-allowed; transform: none; }
+
+        /* ===== Workspace ===== */
+        .workspace {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: minmax(360px, 0.42fr) minmax(620px, 0.58fr);
+            column-gap: 14px;
+            align-items: stretch;
+            overflow: hidden;
+        }
+
+        .panel {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+            border-radius: 18px;
+            background: var(--card);
+            border: 1px solid rgba(226, 232, 240, 0.86);
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.055);
+            backdrop-filter: blur(14px);
+        }
+
+        .panel-head {
+            min-height: 56px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 16px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        .panel-title { display: flex; align-items: center; gap: 9px; font-size: 15px; font-weight: 800; color: var(--text-main); }
+        .panel-title svg { width: 17px; height: 17px; stroke: var(--primary-dark); stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+        .panel-note { color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+
+        /* ===== Chat ===== */
+        .chat-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 0;
+            background: linear-gradient(180deg, rgba(248, 250, 252, 0.42), rgba(255, 255, 255, 0.72));
+        }
+
+        #chatHistory {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            padding: 18px 18px 86px;
+        }
+
+        .chat-message {
+            max-width: 88%;
+            display: flex;
+            gap: 0;
+            align-items: flex-start;
+        }
+
+        .chat-message.user { align-self: flex-end; flex-direction: row-reverse; }
+        .chat-message.ai { align-self: flex-start; }
+
+        .msg-content {
+            display: grid;
+            gap: 6px;
+            min-width: 0;
+        }
+
+        .chat-message.user .msg-content { justify-items: end; }
+
+        .msg-time {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .msg-text {
+            color: var(--text-main);
+            font-size: 13px;
+            line-height: 1.65;
+            white-space: pre-wrap;
+        }
+
+        .chat-message.ai .msg-text {
+            padding: 0;
+            background: transparent;
+            border: 0;
+        }
+
+        .chat-message.user .msg-text {
+            padding: 11px 13px;
+            border-radius: 14px;
+            color: #fff;
+            background: linear-gradient(135deg, var(--primary), var(--cyan));
+            border: 0;
+        }
+
+        /* ===== Message Input ===== */
+        .message-input {
+            position: sticky;
+            bottom: 0;
+            z-index: 20;
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            align-items: center;
+            gap: 8px;
+            margin: 0 14px 12px;
+            padding: 8px 9px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 -8px 22px rgba(15, 23, 42, 0.06);
+            backdrop-filter: blur(14px);
+        }
+
+        .composer-tools { display: flex; align-items: center; gap: 8px; }
+
+        .tool-btn {
+            width: 30px;
+            height: 30px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            background: rgba(248, 250, 252, 0.86);
+            color: var(--text-sub);
+            font-size: 0;
+            font-weight: 800;
+        }
+
+        .tool-btn svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+        #chatInput {
+            width: 100%;
+            height: 34px;
+            max-height: 72px;
+            resize: none;
+            outline: none;
+            border: 0;
+            background: transparent;
+            color: var(--text-main);
+            padding: 7px 2px 0;
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+        .input-actions { display: contents; }
+
+        #attachmentPreview {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 0 14px 8px;
+        }
+
+        .attachment-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 8px;
+            border-radius: 8px;
+            background: rgba(241, 245, 249, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            font-size: 12px;
+            color: var(--text-sub);
+        }
+
+        .attachment-item button {
+            margin-left: 4px;
+            background: transparent;
+            border: none;
+            color: var(--red);
+            cursor: pointer;
+            font-weight: 900;
+        }
+
+        /* ===== Right Panel - Empty State ===== */
+        .params-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: linear-gradient(180deg, rgba(248, 250, 252, 0.34), rgba(255, 255, 255, 0.84));
+        }
+
+        .params-empty {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            padding: 18px 16px 20px;
+        }
+
+        .empty-panel {
+            min-height: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .empty-hero {
+            display: grid;
+            grid-template-columns: 58px minmax(0, 1fr);
+            gap: 14px;
+            align-items: center;
+            padding: 18px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.76);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 12px 26px rgba(15, 23, 42, 0.04);
+        }
+
+        .empty-visual {
+            width: 58px;
+            height: 58px;
+            display: grid;
+            place-items: center;
+            border-radius: 18px;
+            color: var(--primary-dark);
+            background:
+                radial-gradient(circle at 70% 22%, rgba(8, 151, 156, 0.16), transparent 36%),
+                linear-gradient(135deg, rgba(22, 119, 255, 0.12), rgba(255, 255, 255, 0.88));
+            border: 1px solid rgba(22, 119, 255, 0.12);
+        }
+
+        .empty-visual svg { width: 30px; height: 30px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+        .empty-title { color: var(--text-main); font-size: 18px; line-height: 1.35; font-weight: 900; }
+        .empty-desc { margin-top: 7px; color: var(--text-sub); font-size: 13px; line-height: 1.7; }
+        .empty-section { display: grid; gap: 12px; }
+
+        .empty-group { padding-bottom: 4px; }
+        .empty-group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 10px; border-bottom: 1px solid rgba(148, 163, 184, 0.18); }
+        .empty-group-title { position: relative; display: inline-flex; align-items: center; gap: 8px; color: var(--text-main); font-size: 14px; font-weight: 900; }
+        .empty-group-title::before { content: ''; width: 3px; height: 14px; border-radius: 999px; background: linear-gradient(180deg, var(--primary), var(--cyan)); }
+        .empty-group-count { color: var(--text-muted); font-size: 12px; }
+        .empty-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px 2px 0; }
+
+        .empty-field {
+            min-height: 82px;
+            padding: 12px;
+            border-radius: 14px;
+            background: rgba(248, 250, 252, 0.72);
+            border: 1px dashed rgba(148, 163, 184, 0.24);
+        }
+
+        .empty-field-name { color: var(--text-sub); font-size: 12px; font-weight: 800; }
+        .empty-line { height: 10px; margin-top: 14px; border-radius: 999px; background: linear-gradient(90deg, rgba(203, 213, 225, 0.72), rgba(226, 232, 240, 0.38)); }
+        .empty-line.short { width: 62%; }
+        .empty-line.long { width: 86%; }
+
+        .empty-tip {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 13px 14px;
+            border-radius: 14px;
+            color: var(--text-sub);
+            background: rgba(22, 119, 255, 0.06);
+            border: 1px solid rgba(22, 119, 255, 0.12);
+            font-size: 12px;
+            line-height: 1.65;
+        }
+
+        .empty-tip-icon {
+            width: 20px;
+            height: 20px;
+            flex: 0 0 20px;
+            display: grid;
+            place-items: center;
+            border-radius: 8px;
+            color: var(--primary-dark);
+            background: rgba(22, 119, 255, 0.1);
+            font-size: 12px;
+            font-weight: 900;
+        }
+
+        /* ===== Right Panel - Form State ===== */
+        .params-scroll {
+            flex: 1;
+            overflow: auto;
+            padding: 14px 16px 88px;
+        }
+
+        .group { margin-bottom: 22px; padding-bottom: 4px; }
+        .group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 10px; border-bottom: 1px solid rgba(148, 163, 184, 0.18); }
+        .group-title { position: relative; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 900; }
+        .group-title::before { content: ''; width: 3px; height: 14px; border-radius: 999px; background: linear-gradient(180deg, var(--primary), var(--cyan)); }
+        .group-count { color: var(--text-muted); font-size: 12px; }
+
+        .field-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 7px; }
+        .param-name { color: var(--text-sub); font-size: 12px; font-weight: 800; }
+        .required-mark { color: var(--red); margin-left: 3px; }
+        .tag { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+        .tag.ok { color: #059669; background: rgba(16, 185, 129, 0.1); }
+        .tag.danger { color: #dc2626; background: rgba(239, 68, 68, 0.1); }
+        .tag.auto { color: var(--primary-dark); background: rgba(22, 119, 255, 0.1); }
+
+        .unit-input { display: grid; grid-template-columns: 1fr auto; overflow: hidden; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.22); background: #fff; }
+        .unit-input.no-unit { grid-template-columns: 1fr; }
+        .unit-input input, .unit-input textarea { width: 100%; border: 0; outline: 0; background: transparent; color: var(--text-main); font-size: 13px; }
+        .unit-input input { height: 38px; padding: 0 10px; }
+        .unit-input textarea { min-height: 68px; resize: vertical; padding: 10px; line-height: 1.6; }
+        .unit { min-width: 42px; display: grid; place-items: center; padding: 0 8px; border-left: 1px solid rgba(148, 163, 184, 0.16); color: var(--text-muted); background: rgba(248, 250, 252, 0.9); font-size: 12px; }
+        .wide { grid-column: 1 / -1; }
+
+        .param-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px 2px 2px; }
+        .param-grid.order-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+        /* ===== Product Cards ===== */
+        .product-list { display: grid; gap: 12px; padding: 14px 2px 2px; }
+
+        .product-card {
+            position: relative;
+            padding: 12px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.82);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        .product-remove {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 24px;
+            height: 24px;
+            display: grid;
+            place-items: center;
+            padding: 0;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+        }
+
+        .product-remove:hover { color: var(--red); }
+        .product-remove svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; }
+
+        .product-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(110px, 0.7fr) minmax(120px, 0.8fr) minmax(130px, 0.9fr); gap: 12px; align-items: end; }
+        .amount-box { height: 38px; display: flex; align-items: center; justify-content: flex-end; padding: 0 10px; border-radius: 10px; color: #059669; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.16); font-size: 13px; font-weight: 900; }
+
+        .add-product-btn-wrap { padding: 12px 2px 0; }
+
+        /* ===== Form Footer ===== */
+        .params-footer {
+            position: sticky;
+            bottom: 0;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 16px;
+            border-top: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 -12px 28px rgba(15, 23, 42, 0.06);
+            backdrop-filter: blur(14px);
+        }
+
+        .footer-tip { color: var(--text-sub); font-size: 12px; line-height: 1.5; }
+        .footer-actions { display: flex; align-items: center; gap: 10px; }
+
+        /* ===== Saved State ===== */
+        .params-body.saved .params-scroll { opacity: 0.78; filter: saturate(0.72); }
+        .params-body.saved input, .params-body.saved textarea { pointer-events: none; color: var(--text-sub); background: rgba(241, 245, 249, 0.92); border-color: rgba(203, 213, 225, 0.72); }
+        .params-body.saved .unit-input { background: rgba(241, 245, 249, 0.72); border-color: rgba(203, 213, 225, 0.66); }
+        .params-body.saved .params-footer { background: rgba(248, 250, 252, 0.98); }
+
+        /* ===== Highlight animation ===== */
+        .form-input.highlight {
+            border-color: var(--green) !important;
+            background: rgba(16, 185, 129, 0.08) !important;
+            animation: pulse 0.5s;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.01); }
+        }
+
+        /* ===== Toast ===== */
+        .toast {
+            position: fixed;
+            left: 50%;
+            top: 96px;
+            z-index: 2000;
+            min-width: 240px;
+            max-width: 520px;
+            padding: 12px 16px;
+            border-radius: 14px;
+            color: #fff;
+            background: rgba(15, 23, 42, 0.88);
+            box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+            transform: translate(-50%, -10px);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.22s ease;
+            text-align: center;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .toast.show { opacity: 1; transform: translate(-50%, 0); }
+        .toast.success { background: rgba(5, 150, 105, 0.92); }
+        .toast.error { background: rgba(220, 38, 38, 0.92); }
+
+        /* ===== Order Dialog ===== */
+        .dialog-mask {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: rgba(15, 23, 42, 0.28);
+            backdrop-filter: blur(8px);
+        }
+
+        .dialog-mask.hidden { display: none; }
+
+        .dialog {
+            width: min(640px, calc(100vw - 48px));
+            max-height: min(780px, calc(100vh - 48px));
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.98);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            box-shadow: 0 30px 80px rgba(15, 23, 42, 0.24);
+        }
+
+        .dialog.wide { width: min(1100px, 100%); }
+
+        .dialog-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 18px 20px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            background: linear-gradient(135deg, rgba(22, 119, 255, 0.06), rgba(8, 151, 156, 0.04));
+        }
+
+        .dialog-title { font-size: 18px; font-weight: 900; }
+        .dialog-close {
+            width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(255, 255, 255, 0.84); color: var(--text-sub); font-size: 18px; line-height: 1;
+        }
+
+        .dialog-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 18px; }
+
+        .dialog-foot {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 14px 20px;
+            border-top: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(248, 250, 252, 0.86);
+        }
+
+        /* Order toolbar & table */
+        .order-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 14px; }
+        .order-input { width: 100%; height: 38px; outline: none; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.22); background: rgba(255, 255, 255, 0.9); color: var(--text-main); padding: 0 10px; font-size: 13px; }
+
+        .order-table {
+            width: 100%;
+            border-collapse: collapse;
+            overflow: hidden;
+            border-radius: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(255, 255, 255, 0.76);
+        }
+
+        .order-table th, .order-table td {
+            padding: 12px 10px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            text-align: left;
+            vertical-align: middle;
+            font-size: 12px;
+            line-height: 1.55;
+        }
+
+        .order-table th {
+            color: var(--text-muted);
+            background: rgba(248, 250, 252, 0.9);
+            font-weight: 900;
+        }
+
+        .order-table th .required { color: #dc2626; margin-left: 2px; }
+        .order-table td { color: var(--text-sub); }
+        .order-table tr:last-child td { border-bottom: 0; }
+        .order-number { color: var(--text-main); font-weight: 900; }
+
+        .order-action-cell { display: flex; gap: 8px; }
+
+        .order-text-btn {
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 9px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: #fff;
+            color: var(--text-main);
+            font-size: 12px;
+            font-weight: 800;
+        }
+
+        .order-text-btn.primary { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--primary), var(--cyan)); }
+        .order-text-btn.danger { color: #dc2626; background: transparent; border: none; }
+        .order-text-btn.danger:hover { background: rgba(254, 242, 242, 0.86); }
+
+        /* Detail view */
+        .detail-section { margin-bottom: 20px; }
+        .detail-section-title { color: var(--text-main); font-size: 14px; font-weight: 900; margin-bottom: 14px; }
+        .detail-info-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 24px; margin-bottom: 20px; }
+        .detail-info-item { display: grid; gap: 4px; }
+        .detail-info-item.full-width { grid-column: 1 / -1; }
+        .detail-info-item.half-width { grid-column: span 2; }
+        .detail-label { color: var(--text-muted); font-size: 12px; font-weight: 800; }
+        .detail-label .required { color: #dc2626; margin-left: 2px; }
+        .detail-label .optional { color: var(--text-muted); font-weight: 400; font-size: 11px; margin-left: 4px; }
+        .detail-value { color: var(--text-main); font-size: 14px; font-weight: 800; }
+
+        /* Edit view */
+        .combobox-wrapper { position: relative; }
+        .combobox-wrapper input {
+            width: 100%; height: 38px; outline: none; border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.22); background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main); padding: 0 30px 0 10px; font-size: 13px; font-family: inherit;
+        }
+        .combobox-dropdown {
+            position: absolute; top: 100%; left: 0; right: 0; z-index: 100;
+            max-height: 200px; overflow-y: auto; border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.22); background: rgba(255, 255, 255, 0.98);
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12); display: none;
+        }
+        .combobox-dropdown.active { display: block; }
+        .combobox-item { padding: 8px 10px; cursor: pointer; font-size: 13px; color: var(--text-main); }
+        .combobox-item:hover { background: rgba(22, 119, 255, 0.06); }
+        .combobox-item.active { background: rgba(22, 119, 255, 0.12); color: var(--primary); font-weight: 800; }
+        .combobox-arrow {
+            position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+            width: 16px; height: 16px; pointer-events: none; color: var(--text-muted);
+        }
+
+        .input-with-unit {
+            display: grid; grid-template-columns: 1fr auto; overflow: hidden;
+            border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+        }
+        .input-with-unit input {
+            width: 100%; height: 38px; border: 0; background: transparent;
+            outline: none; padding: 0 10px; font-size: 13px; color: var(--text-main);
+        }
+        .input-unit { display: grid; place-items: center; padding: 0 10px; border-left: 1px solid rgba(148, 163, 184, 0.16); color: var(--text-muted); font-size: 12px; background: rgba(248, 250, 252, 0.9); }
+
+        .edit-add-product { padding: 12px 0 0; }
+        .order-textarea {
+            width: 100%; min-height: 72px; outline: none; border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.22); background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main); padding: 10px; font-size: 13px; line-height: 1.6; resize: vertical;
+        }
+
+        .delete-warning { color: var(--text-sub); font-size: 13px; line-height: 1.6; padding: 12px 0; }
+        .delete-warning span { color: var(--text-main); font-weight: 900; }
+
+        /* ===== Responsive ===== */
+        @media (max-width: 1180px) {
+            .workspace { grid-template-columns: 1fr; row-gap: 14px; }
+        }
+
+        @media (max-width: 760px) {
+            .page { width: min(100% - 24px, 1720px); }
+            .topbar { align-items: flex-start; flex-direction: column; }
+            .actions { justify-content: flex-start; }
+            .param-grid, .product-grid { grid-template-columns: 1fr; }
+            .wide { grid-column: auto; }
+        }
+    </style>
+    <link rel="stylesheet" href="/assets/css/select-fix.css">
+    <script src="/assets/js/dialog.js"></script>
+</head>
+<body>
+    <main class="page">
+        <header class="topbar">
+            <div class="brand">
+                <img src="platform-logo.svg" alt="行业化数字工厂 Logo" class="logo">
+                <div>
+                    <div class="title-line"><h1>智能下单</h1></div>
+                    <div class="subtitle">AI 智能订单提取工作台 · 对话自动生成订单和产品明细</div>
+                </div>
+            </div>
+            <div class="actions">
+                <button class="btn" type="button" id="orderListBtn">
+                    <svg viewBox="0 0 24 24"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>
+                    订单列表
+                </button>
+                <button class="btn ghost" type="button" id="goHomeBtn">
+                    <svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+                    返回门户
+                </button>
+            </div>
+        </header>
+
+        <section class="workspace">
+            <!-- Left: AI Chat -->
+            <aside class="panel">
+                <div class="panel-head">
+                    <div class="panel-title">
+                        <svg viewBox="0 0 24 24"><path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/><circle cx="12" cy="12" r="3.5"/></svg>
+                        AI 智能对话
+                    </div>
+                    <div class="panel-note">当前订单上下文内有效</div>
+                </div>
+                <div class="chat-body">
+                    <div id="chatHistory">
+                        <div class="chat-message ai">
+                            <div class="msg-content">
+                                <div class="msg-time">AI · 系统</div>
+                                <div class="msg-text">您好！请先在左侧描述订单或上传文件，解析成功后右侧会展示订单表单。产品明细的行数将与识别结果一致。示例："客户张三，活动柜 10 个，型号 LG-800，单价 500 元，计划交付 2026-06-01，订单金额 5000 元"</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="attachmentPreview"></div>
+                    <div class="message-input">
+                        <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.gif,.bmp" style="display:none" multiple>
+                        <div class="composer-tools">
+                            <button class="tool-btn" type="button" id="attachBtn" title="上传附件">
+                                <svg viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                            </button>
+                        </div>
+                        <textarea id="chatInput" rows="1" placeholder="输入订单描述或上传合同文档"></textarea>
+                        <div class="input-actions">
+                            <button class="btn primary" type="button" id="sendBtn">发送</button>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Right: Sales Order -->
+            <section class="panel">
+                <div class="panel-head">
+                    <div class="panel-title">
+                        <svg viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h10"/></svg>
+                        销售订单
+                    </div>
+                    <div class="panel-note" id="panelNote"></div>
+                </div>
+
+                <!-- Default Empty State -->
+                <div class="params-body" id="paramsBodyEmpty">
+                    <div class="params-empty">
+                        <div class="empty-panel">
+                            <div class="empty-hero">
+                                <div class="empty-visual">
+                                    <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+                                </div>
+                                <div>
+                                    <div class="empty-title">等待生成销售订单</div>
+                                    <div class="empty-desc">请在左侧描述订单信息，或上传合同/报价单文档。AI 会根据对话自动提取客户信息、交付日期、产品明细和订单金额。</div>
+                                </div>
+                            </div>
+                            <div class="empty-section">
+                                <div class="empty-group">
+                                    <div class="empty-group-head">
+                                        <div class="empty-group-title">订单信息</div>
+                                        <div class="empty-group-count">待识别</div>
+                                    </div>
+                                    <div class="empty-grid">
+                                        <div class="empty-field"><div class="empty-field-name">客户名称</div><div class="empty-line long"></div><div class="empty-line short"></div></div>
+                                        <div class="empty-field"><div class="empty-field-name">交付日期</div><div class="empty-line long"></div><div class="empty-line short"></div></div>
+                                        <div class="empty-field"><div class="empty-field-name">订单金额</div><div class="empty-line long"></div><div class="empty-line short"></div></div>
+                                    </div>
+                                </div>
+                                <div class="empty-group">
+                                    <div class="empty-group-head">
+                                        <div class="empty-group-title">产品明细</div>
+                                        <div class="empty-group-count">待识别</div>
+                                    </div>
+                                    <div class="empty-grid">
+                                        <div class="empty-field"><div class="empty-field-name">产品名称</div><div class="empty-line long"></div><div class="empty-line short"></div></div>
+                                        <div class="empty-field"><div class="empty-field-name">规格尺寸</div><div class="empty-line long"></div><div class="empty-line short"></div></div>
+                                        <div class="empty-field"><div class="empty-field-name">数量/单价</div><div class="empty-line long"></div><div class="empty-line short"></div></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="empty-tip">
+                                <div class="empty-tip-icon">i</div>
+                                <div>右侧内容会在 AI 完成识别后自动生成；进入编辑状态后，可以继续补充字段、添加产品规格并保存订单。</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Edit / Form State -->
+                <div class="params-body" id="paramsBodyForm" style="display:none;">
+                    <div class="params-scroll" id="paramsScroll">
+                        <!-- Order Info -->
+                        <div class="group">
+                            <div class="group-head"><div class="group-title">订单信息</div></div>
+                            <div class="param-grid order-grid">
+                                <div><div class="field-row"><span class="param-name">客户<span class="required-mark">*</span></span><span class="tag danger" data-tag="customerName">待补充</span></div><div class="unit-input no-unit"><input id="customerName" class="form-input" placeholder="请输入客户名称"></div></div>
+                                <div><div class="field-row"><span class="param-name">联系人</span><span class="tag auto" data-tag="contactPerson">可选</span></div><div class="unit-input no-unit"><input id="contactPerson" class="form-input" placeholder="请输入联系人"></div></div>
+                                <div><div class="field-row"><span class="param-name">联系电话</span><span class="tag auto" data-tag="contactPhone">可选</span></div><div class="unit-input no-unit"><input id="contactPhone" class="form-input" placeholder="请输入联系电话"></div></div>
+                                <div><div class="field-row"><span class="param-name">交付日期<span class="required-mark">*</span></span><span class="tag danger" data-tag="plannedDeliveryDate">待补充</span></div><div class="unit-input no-unit"><input id="plannedDeliveryDate" class="form-input" type="date"></div></div>
+                                <div><div class="field-row"><span class="param-name">订单金额<span class="required-mark">*</span></span><span class="tag danger" data-tag="orderAmount">待补充</span></div><div class="unit-input"><input id="orderAmount" class="form-input" type="number" min="0" step="0.01" placeholder="自动汇总或手动填写"><span class="unit">元</span></div></div>
+                                <div><div class="field-row"><span class="param-name">客户地址</span><span class="tag auto" data-tag="customerAddress">可选</span></div><div class="unit-input no-unit"><input id="customerAddress" class="form-input" placeholder="请输入客户地址"></div></div>
+                                <div class="wide"><div class="field-row"><span class="param-name">订单备注</span><span class="tag auto" data-tag="remarks">可选</span></div><div class="unit-input"><textarea id="remarks" class="form-textarea" placeholder="交付要求、运输说明、开票信息等"></textarea><span class="unit">备注</span></div></div>
+                            </div>
+                        </div>
+
+                        <!-- Products -->
+                        <div class="group">
+                            <div class="group-head">
+                                <div class="group-title">产品明细</div>
+                                <div class="group-count" id="productCountText">0 个产品规格</div>
+                            </div>
+                            <div class="product-list" id="productsContainer"></div>
+                            <p id="productsEmptyHint" style="display:none;font-size:12px;color:var(--text-muted);padding:8px 2px;">本次未识别到产品明细，请在左侧补充说明后重新发送。</p>
+                            <div class="add-product-btn-wrap">
+                                <button class="btn ghost" type="button" id="addProductBtn">
+                                    <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                                    添加产品规格
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Footer -->
+                    <div class="params-footer" id="paramsFooter">
+                        <div class="footer-tip" id="footerTip">保存后，销售订单区域进入锁定状态。</div>
+                        <div class="footer-actions">
+                            <button class="btn green" type="button" id="btnSaveOrder">
+                                <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                                保存订单
+                            </button>
+                            <button class="btn ghost" type="button" id="btnClearForm">清空</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Order List Dialog -->
+    <div class="dialog-mask hidden" id="orderListDialog">
+        <div class="dialog wide" role="dialog" aria-modal="true">
+            <div class="dialog-head">
+                <div>
+                    <div class="dialog-title">订单列表</div>
+                </div>
+                <button class="dialog-close" type="button" data-close="orderListDialog">×</button>
+            </div>
+            <div class="dialog-body">
+                <div class="order-toolbar">
+                    <input class="order-input" id="searchCustomer" placeholder="搜索订单编号、客户名称">
+                </div>
+                <div id="orderListBody"></div>
+            </div>
+            <div class="dialog-foot">
+                <button class="btn ghost" type="button" data-close="orderListDialog">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Order Detail Dialog -->
+    <div class="dialog-mask hidden" id="orderDetailDialog">
+        <div class="dialog" role="dialog" aria-modal="true">
+            <div class="dialog-head">
+                <div>
+                    <div class="dialog-title" id="orderDetailTitle">订单详情</div>
+                </div>
+                <button class="dialog-close" type="button" data-close="orderDetailDialog">×</button>
+            </div>
+            <div class="dialog-body" id="orderDetailBody"></div>
+            <div class="dialog-foot">
+                <button class="btn ghost" type="button" data-close="orderDetailDialog">关闭</button>
+                <button class="btn" type="button" id="btnExportOrder">导出 Excel</button>
+                <button class="btn green" type="button" id="btnEditOrder">编辑</button>
+                <button class="btn danger" type="button" id="btnDeleteOrder">删除</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/common/api-config.js"></script>
+    <script src="/common/auth-guard.js"></script>
+    <script src="/assets/js/app.js"></script>
+    <script>
+        requireLogin();
+
+        let currentOrderId = null;
+        let currentOrderNo = null;
+        let editingOrderId = null;
+        let selectedFile = null;
+        let productLineCounter = 0;
+
+        function goHome() { window.location.href = '/common/index.html'; }
+
+        // Toast：使用 dialog.js 右上角气泡（showToast / showSuccess / showError）
+
+        // ========== Chat ==========
+        function handleChatKeydown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendChat();
+            }
+        }
+
+        function onFileChange(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            selectedFile = file;
+            document.getElementById('attachmentPreview').innerHTML = `<div class="attachment-item">📄 ${escapeAttr(file.name)}<button onclick="removeFile()">×</button></div>`;
+        }
+
+        function removeFile() {
+            selectedFile = null;
+            document.getElementById('attachmentPreview').innerHTML = '';
+            document.getElementById('fileInput').value = '';
+        }
+
+        function addChatMessage(role, content) {
+            const history = document.getElementById('chatHistory');
+            const time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+            const div = document.createElement('div');
+            div.className = `chat-message ${role}`;
+            div.innerHTML = `<div class="msg-content"><div class="msg-time">${role === 'user' ? '我' : 'AI'} · ${time}</div><div class="msg-text">${escapeHtml(content)}</div></div>`;
+            history.appendChild(div);
+            history.scrollTop = history.scrollHeight;
+        }
+
+        function escapeAttr(s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+        function escapeHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+
+        // ========== Form State Management ==========
+        function revealOrderForm() {
+            document.getElementById('paramsBodyEmpty').style.display = 'none';
+            document.getElementById('paramsBodyForm').style.display = 'flex';
+        }
+
+        function hideOrderForm() {
+            document.getElementById('paramsBodyEmpty').style.display = 'flex';
+            document.getElementById('paramsBodyForm').style.display = 'none';
+        }
+
+        function lockForm() {
+            document.getElementById('paramsBodyForm').classList.add('saved');
+            document.getElementById('panelNote').textContent = '已保存 · 不可修改';
+            document.getElementById('footerTip').textContent = '订单已保存，当前销售订单已锁定。';
+            document.getElementById('btnSaveOrder').disabled = true;
+            document.getElementById('btnClearForm').disabled = true;
+        }
+
+        function unlockForm() {
+            document.getElementById('paramsBodyForm').classList.remove('saved');
+            document.getElementById('panelNote').textContent = '编辑中 · 可保存';
+            document.getElementById('footerTip').textContent = '保存后，销售订单区域进入锁定状态。';
+            document.getElementById('btnSaveOrder').disabled = false;
+            document.getElementById('btnClearForm').disabled = false;
+        }
+
+        function startNewOrder() {
+            unlockForm();
+            clearForm();
+        }
+
+        // ========== Products ==========
+        function updateProductCount() {
+            const rows = document.querySelectorAll('#productsContainer .product-card');
+            const count = rows.length;
+            document.getElementById('productCountText').textContent = count + ' 个产品规格';
+        }
+
+        function setProductsFromExtracted(list) {
+            const container = document.getElementById('productsContainer');
+            const hint = document.getElementById('productsEmptyHint');
+            container.innerHTML = '';
+            const rows = Array.isArray(list) ? list : [];
+            rows.forEach(p => {
+                const model = p.model || p.product_model || (p.product_params && p.product_params.model) || '';
+                addLineProduct({
+                    product_name: p.product_name,
+                    model,
+                    quantity: p.quantity,
+                    unit_price: p.unit_price,
+                });
+            });
+            if (hint) hint.style.display = rows.length ? 'none' : 'block';
+            updateProductCount();
+        }
+
+        function addLineProduct(data = {}) {
+            productLineCounter += 1;
+            const rowId = `pline_${productLineCounter}`;
+            const container = document.getElementById('productsContainer');
+            const name = data.product_name != null ? String(data.product_name) : '';
+            const model = data.model != null ? String(data.model) : (data.product_model != null ? String(data.product_model) : '');
+            const qty = data.quantity != null && data.quantity !== '' ? Number(data.quantity) : 1;
+            const up = data.unit_price != null && data.unit_price !== '' ? String(data.unit_price) : '';
+            const subtotal = Number.isFinite(qty) && Number.isFinite(parseFloat(up)) ? (qty * parseFloat(up)).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00';
+
+            const div = document.createElement('div');
+            div.className = 'product-card';
+            div.id = rowId;
+            div.innerHTML = `
+                <button class="product-remove" type="button" onclick="removeProduct('${rowId}')" title="删除">
+                    <svg viewBox="0 0 24 24"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+                </button>
+                <div class="product-grid">
+                    <div><div class="field-row"><span class="param-name">产品<span class="required-mark">*</span></span></div><div class="unit-input no-unit"><input class="pline-name" value="${escapeAttr(name)}" placeholder="产品名称"></div></div>
+                    <div><div class="field-row"><span class="param-name">型号<span class="required-mark">*</span></span></div><div class="unit-input no-unit"><input class="pline-model" value="${escapeAttr(model)}" placeholder="型号"></div></div>
+                    <div><div class="field-row"><span class="param-name">数量<span class="required-mark">*</span></span><span class="tag auto">件</span></div><div class="unit-input"><input class="pline-qty" type="number" min="1" step="1" value="${Number.isFinite(qty) && qty >= 1 ? qty : 1}" oninput="recalcSubtotal(this)"><span class="unit">件</span></div></div>
+                    <div><div class="field-row"><span class="param-name">单价<span class="required-mark">*</span></span><span class="tag auto">元</span></div><div class="unit-input"><input class="pline-price" type="number" step="0.01" min="0.01" value="${escapeAttr(up)}" placeholder="0.00" oninput="recalcSubtotal(this)"><span class="unit">元</span></div></div>
+                    <div><div class="field-row"><span class="param-name">小计</span></div><div class="amount-box">¥${subtotal}</div></div>
+                </div>`;
+            container.appendChild(div);
+            updateProductCount();
+            if (name || model || up) {
+                div.querySelectorAll('input').forEach(el => {
+                    el.classList.add('highlight');
+                    setTimeout(() => el.classList.remove('highlight'), 1000);
+                });
+            }
+        }
+
+        function recalcSubtotal(input) {
+            const card = input.closest('.product-card');
+            const qty = parseFloat(card.querySelector('.pline-qty').value) || 0;
+            const price = parseFloat(card.querySelector('.pline-price').value) || 0;
+            const sub = (qty * price).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            card.querySelector('.amount-box').textContent = '¥' + sub;
+            // Auto-update order amount
+            updateOrderAmount();
+        }
+
+        function updateOrderAmount() {
+            const cards = document.querySelectorAll('#productsContainer .product-card');
+            let total = 0;
+            cards.forEach(card => {
+                const qty = parseFloat(card.querySelector('.pline-qty')?.value) || 0;
+                const price = parseFloat(card.querySelector('.pline-price')?.value) || 0;
+                total += qty * price;
+            });
+            const amountEl = document.getElementById('orderAmount');
+            if (amountEl && total > 0) amountEl.value = total.toFixed(2);
+        }
+
+        function removeProduct(rowId) {
+            const el = document.getElementById(rowId);
+            if (el) el.remove();
+            updateProductCount();
+            updateOrderAmount();
+        }
+
+        function collectLineProducts() {
+            const rows = document.querySelectorAll('#productsContainer .product-card');
+            const products = [];
+            rows.forEach(row => {
+                const name = row.querySelector('.pline-name')?.value.trim() ?? '';
+                const model = row.querySelector('.pline-model')?.value.trim() ?? '';
+                const qtyRaw = row.querySelector('.pline-qty')?.value;
+                const priceRaw = row.querySelector('.pline-price')?.value;
+                const quantity = parseInt(qtyRaw, 10);
+                const unit_price = parseFloat(priceRaw);
+                products.push({ product_name: name, product_model: model, quantity, unit_price });
+            });
+            return products;
+        }
+
+        // ========== Send Chat & AI Parse ==========
+        async function sendChat() {
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+
+            if (!text && !selectedFile) return;
+
+            let displayText = text || '';
+            if (selectedFile) displayText = displayText ? `${displayText}\n[附件: ${selectedFile.name}]` : `[附件: ${selectedFile.name}]`;
+            addChatMessage('user', displayText);
+
+            input.value = '';
+            const fileToSend = selectedFile;
+            removeFile();
+
+            addChatMessage('ai', '正在解析...');
+
+            try {
+                let resp;
+                let data;
+                if (fileToSend) {
+                    const formData = new FormData();
+                    formData.append('file', fileToSend);
+                    formData.append('user_input', text);
+                    resp = await fetch(getApiUrl('order', 'parseFile'), {
+                        method: 'POST',
+                        headers: authHeaders(),
+                        body: formData
+                    });
+                    data = await resp.json();
+                } else {
+                    resp = await fetch(getApiUrl('order', 'parseText'), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                        body: JSON.stringify({ file_content: text })
+                    });
+                    data = await resp.json();
+                }
+
+                assertApiOk(resp, data, '解析失败');
+
+                const extracted = data.extracted_data;
+                fillOrderData(extracted);
+
+                let reply = '已为您提取以下信息：\n';
+                if (extracted.customer_name) reply += `  客户名称: ${extracted.customer_name}\n`;
+                if (extracted.contact_person) reply += `  联系人: ${extracted.contact_person}\n`;
+                if (extracted.contact_phone) reply += `  联系电话: ${extracted.contact_phone}\n`;
+                const pd = extracted.planned_delivery_date || extracted.order_date;
+                if (pd) reply += `  计划交付日期: ${pd}\n`;
+                if (extracted.total_amount != null && extracted.total_amount !== '') reply += `  订单金额: ¥${extracted.total_amount}\n`;
+
+                const products = extracted.products || [];
+                if (products.length > 0) {
+                    reply += '\n产品明细：\n';
+                    products.forEach((p, i) => {
+                        const m = p.model || p.product_model || (p.product_params && p.product_params.model) || '-';
+                        reply += `  ${i + 1}. ${p.product_name || '产品'} 型号 ${m} × ${p.quantity || 0}`;
+                        if (p.unit_price) reply += ` 单价 ¥${p.unit_price}`;
+                        reply += '\n';
+                    });
+                }
+
+                reply += '\n右侧已展示订单表单（产品行数与识别一致），请核对后点击「保存订单」。';
+
+                // Remove "正在解析..." message
+                const lastMsg = document.getElementById('chatHistory').lastElementChild;
+                if (lastMsg) lastMsg.remove();
+                addChatMessage('ai', reply);
+            } catch (e) {
+                const lastMsg = document.getElementById('chatHistory').lastElementChild;
+                if (lastMsg) lastMsg.remove();
+                addChatMessage('ai', `解析失败：${e.message}`);
+                showError('解析失败：' + e.message);
+            }
+        }
+
+        // ========== Fill & Clear ==========
+        function fillOrderData(data) {
+            unlockForm();
+            revealOrderForm();
+
+            const customerFields = {
+                customerName: data.customer_name,
+                contactPerson: data.contact_person,
+                contactPhone: data.contact_phone,
+                customerAddress: data.customer_address,
+            };
+            for (const [id, value] of Object.entries(customerFields)) {
+                const el = document.getElementById(id);
+                if (el && value) {
+                    el.value = value;
+                    el.classList.add('highlight');
+                    setTimeout(() => el.classList.remove('highlight'), 1000);
+                    // Update tag
+                    const tag = document.querySelector(`[data-tag="${id}"]`);
+                    if (tag) { tag.className = 'tag ok'; tag.textContent = '已识别'; }
+                }
+            }
+
+            const pd = data.planned_delivery_date || data.order_date;
+            if (pd) {
+                const el = document.getElementById('plannedDeliveryDate');
+                if (el) {
+                    el.value = pd;
+                    el.classList.add('highlight');
+                    setTimeout(() => el.classList.remove('highlight'), 1000);
+                    const tag = document.querySelector('[data-tag="plannedDeliveryDate"]');
+                    if (tag) { tag.className = 'tag ok'; tag.textContent = '已识别'; }
+                }
+            }
+            if (data.total_amount != null && data.total_amount !== '') {
+                const el = document.getElementById('orderAmount');
+                if (el) {
+                    el.value = data.total_amount;
+                    el.classList.add('highlight');
+                    setTimeout(() => el.classList.remove('highlight'), 1000);
+                    const tag = document.querySelector('[data-tag="orderAmount"]');
+                    if (tag) { tag.className = 'tag ok'; tag.textContent = '已识别'; }
+                }
+            }
+
+            if (data.products !== undefined) {
+                setProductsFromExtracted(data.products);
+            }
+
+            if (data.remarks) {
+                const r = document.getElementById('remarks');
+                if (r) {
+                    r.value = data.remarks;
+                    r.classList.add('highlight');
+                    setTimeout(() => r.classList.remove('highlight'), 1000);
+                    const tag = document.querySelector('[data-tag="remarks"]');
+                    if (tag) { tag.className = 'tag ok'; tag.textContent = '已填写'; }
+                }
+            }
+        }
+
+        function clearForm() {
+            unlockForm();
+            ['customerName', 'contactPerson', 'contactPhone', 'customerAddress', 'plannedDeliveryDate', 'orderAmount', 'remarks'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            // Reset tags
+            document.querySelectorAll('[data-tag]').forEach(tag => {
+                const fieldId = tag.dataset.tag;
+                if (['customerName', 'plannedDeliveryDate', 'orderAmount'].includes(fieldId)) {
+                    tag.className = 'tag danger';
+                    tag.textContent = '待补充';
+                } else {
+                    tag.className = 'tag auto';
+                    tag.textContent = '可选';
+                }
+            });
+            document.getElementById('productsContainer').innerHTML = '';
+            document.getElementById('productsEmptyHint').style.display = 'none';
+            updateProductCount();
+            editingOrderId = null;
+            hideOrderForm();
+        }
+
+        function clearChat() {
+            document.getElementById('chatHistory').innerHTML = `<div class="chat-message ai"><div class="msg-content"><div class="msg-time">AI · 系统</div><div class="msg-text">对话已清空。请重新描述您的订单需求。</div></div></div>`;
+            document.getElementById('chatInput').value = '';
+            removeFile();
+        }
+
+        // ========== Save Order ==========
+        async function saveOrder() {
+            const customerName = document.getElementById('customerName').value.trim();
+            const plannedDeliveryDate = document.getElementById('plannedDeliveryDate').value.trim();
+            const totalAmountRaw = document.getElementById('orderAmount').value.trim();
+            const total_amount = parseFloat(totalAmountRaw);
+            const products = collectLineProducts();
+
+            if (!customerName) { showError('请填写客户名称'); return; }
+            if (!plannedDeliveryDate) { showError('请填写计划交付日期'); return; }
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(plannedDeliveryDate)) { showError('计划交付日期请使用 YYYY-MM-DD 格式'); return; }
+            if (!Number.isFinite(total_amount) || total_amount <= 0) { showError('请填写大于 0 的订单金额'); return; }
+            if (products.length === 0) { showError('产品明细为空：请先在左侧完成 AI 解析，或补充产品说明后重新发送'); return; }
+
+            for (let i = 0; i < products.length; i += 1) {
+                const p = products[i];
+                if (!p.product_name) { showError(`第 ${i + 1} 行：请填写产品名称`); return; }
+                if (!p.product_model) { showError(`第 ${i + 1} 行：请填写型号`); return; }
+                if (!Number.isFinite(p.quantity) || p.quantity < 1) { showError(`第 ${i + 1} 行：数量须为不小于 1 的整数`); return; }
+                if (!Number.isFinite(p.unit_price) || p.unit_price <= 0) { showError(`第 ${i + 1} 行：单价须为大于 0 的数字`); return; }
+            }
+
+            const payload = {
+                customer_name: customerName,
+                planned_delivery_date: plannedDeliveryDate,
+                total_amount,
+                contact_person: document.getElementById('contactPerson').value || null,
+                contact_phone: document.getElementById('contactPhone').value || null,
+                customer_address: document.getElementById('customerAddress').value || null,
+                remarks: document.getElementById('remarks')?.value || null,
+                products: products.map(p => ({
+                    product_name: p.product_name,
+                    product_model: p.product_model,
+                    quantity: p.quantity,
+                    unit_price: p.unit_price,
+                })),
+            };
+
+            const url = editingOrderId
+                ? `${getApiUrl('order', 'updateOrder')}/${editingOrderId}`
+                : getApiUrl('order', 'saveOrder');
+            const method = editingOrderId ? 'PUT' : 'POST';
+
+            try {
+                const resp = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                    body: JSON.stringify(payload)
+                });
+                const data = await resp.json();
+                assertApiOk(resp, data, '保存失败');
+
+                if (editingOrderId) {
+                    showSuccess('订单已更新');
+                } else {
+                    showSuccess(`订单已保存，单号：${data.order_no}`);
+                }
+                editingOrderId = null;
+                lockForm();
+            } catch (e) {
+                showError('保存失败：' + e.message);
+            }
+        }
+
+        // ========== Order List ==========
+        async function openOrderList() {
+            document.getElementById('searchCustomer').value = '';
+            await loadOrderList();
+            document.getElementById('orderListDialog').classList.remove('hidden');
+        }
+
+        function closeOrderList() { document.getElementById('orderListDialog').classList.add('hidden'); }
+
+        async function loadOrderList() {
+            const customerName = document.getElementById('searchCustomer').value.trim();
+            let url = getApiUrl('order', 'listOrders') + '?page=1&page_size=50';
+            if (customerName) url += `&customer_name=${encodeURIComponent(customerName)}`;
+
+            try {
+                const resp = await fetch(url, { headers: authHeaders() });
+                const data = await resp.json();
+                assertApiOk(resp, data, '获取订单列表失败');
+
+                const orders = data.data;
+                if (orders.length === 0) {
+                    document.getElementById('orderListBody').innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:40px 0;">暂无订单</div>';
+                    return;
+                }
+
+                let html = `<table class="order-table"><thead><tr>
+                    <th style="width:18%;">订单编号</th>
+                    <th style="width:20%;">客户</th>
+                    <th style="width:15%;">订单金额</th>
+                    <th style="width:16%;">计划交付日期</th>
+                    <th style="width:31%;text-align:left;">操作</th>
+                </tr></thead><tbody>`;
+                orders.forEach(o => {
+                    const pd = o.planned_delivery_date || o.order_date || '-';
+                    const amt = o.total_amount != null ? '¥ ' + Number(o.total_amount).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-';
+
+                    html += `<tr>
+                        <td><div class="order-number">${o.order_no}</div></td>
+                        <td>${o.customer_name}</td>
+                        <td>${amt}</td>
+                        <td>${pd}</td>
+                        <td><div class="order-action-cell">
+                            <button class="btn primary" type="button" onclick="viewOrder(${o.id})" style="height:28px;padding:0 12px;font-size:12px;">详情</button>
+                        </div></td>
+                    </tr>`;
+                });
+                html += '</tbody></table>';
+                document.getElementById('orderListBody').innerHTML = html;
+            } catch (e) {
+                showError('获取订单列表失败：' + e.message);
+            }
+        }
+
+        // ========== Order Detail ==========
+        async function viewOrder(id) {
+            try {
+                const resp = await fetch(`${getApiUrl('order', 'getOrder')}/${id}`, { headers: authHeaders() });
+                const data = await resp.json();
+                assertApiOk(resp, data, '获取订单详情失败');
+
+                const o = data.data;
+                currentOrderId = id;
+                currentOrderNo = o.order_no;
+
+                const amt = (o.total_amount != null ? Number(o.total_amount) : 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+                let html = `<div class="detail-info-grid">
+                    <div class="detail-info-item"><div class="detail-label">订单编号</div><div class="detail-value">${o.order_no}</div></div>
+                    <div class="detail-info-item"><div class="detail-label">客户名称</div><div class="detail-value">${o.customer_name}</div></div>
+                    <div class="detail-info-item"><div class="detail-label">订单金额</div><div class="detail-value">¥ ${amt}</div></div>
+                    <div class="detail-info-item"><div class="detail-label">计划交付日期</div><div class="detail-value">${o.planned_delivery_date || o.order_date || '-'}</div></div>
+                    <div class="detail-info-item"><div class="detail-label">联系人</div><div class="detail-value">${o.contact_person || '-'}</div></div>
+                    <div class="detail-info-item"><div class="detail-label">联系电话</div><div class="detail-value">${o.contact_phone || '-'}</div></div>
+                    <div class="detail-info-item"><div class="detail-label">创建时间</div><div class="detail-value">${o.created_at ? new Date(o.created_at).toLocaleString('zh-CN') : '-'}</div></div>
+                </div>`;
+
+                const products = o.products || [];
+                if (products.length > 0) {
+                    html += `<div class="detail-section">
+                        <div class="detail-section-title">产品信息</div>
+                        <table class="order-table"><thead><tr>
+                            <th style="width:30%;">产品</th>
+                            <th style="width:30%;">规格</th>
+                            <th style="width:20%;">数量</th>
+                            <th style="width:20%;">单价</th>
+                        </tr></thead><tbody>`;
+                    products.forEach((p) => {
+                        const model = p.model || (p.product_params && p.product_params.model) || '-';
+                        const up = Number(p.unit_price || 0);
+                        html += `<tr><td>${p.product_name || '-'}</td><td>${model}</td><td>${p.quantity} 件</td><td>¥ ${up.toFixed(2)}</td></tr>`;
+                    });
+                    html += '</tbody></table></div>';
+                }
+
+                html += `<div class="detail-section">
+                    <div class="detail-section-title">备注</div>
+                    <div style="color:var(--text-sub);font-size:13px;line-height:1.65;white-space:pre-wrap;">${escapeHtml(o.remarks || '-')}</div>
+                </div>`;
+
+                document.getElementById('orderDetailTitle').textContent = `订单详情 - ${o.order_no}`;
+                document.getElementById('orderDetailBody').innerHTML = html;
+                document.getElementById('orderDetailDialog').classList.remove('hidden');
+            } catch (e) {
+                showError('获取订单详情失败：' + e.message);
+            }
+        }
+
+        function closeOrderDetail() { document.getElementById('orderDetailDialog').classList.add('hidden'); }
+
+        async function exportCurrentOrder() {
+            if (!currentOrderId) return;
+            const url = `${getApiUrl('order', 'exportOrder')}/${currentOrderId}`;
+            try {
+                const resp = await fetch(url, { headers: authHeaders() });
+                if (!resp.ok) {
+                    const err = await resp.json().catch(() => ({}));
+                    throw new Error(apiErrorMessage(err.detail, `导出失败(${resp.status})`));
+                }
+                const blob = await resp.blob();
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `${currentOrderNo || '订单'}.xlsx`;
+                a.click();
+                URL.revokeObjectURL(a.href);
+            } catch (e) {
+                showError('导出失败：' + e.message);
+            }
+        }
+
+        async function editCurrentOrder() {
+            if (!currentOrderId) return;
+            try {
+                const resp = await fetch(`${getApiUrl('order', 'getOrder')}/${currentOrderId}`, { headers: authHeaders() });
+                const data = await resp.json();
+                assertApiOk(resp, data, '获取订单失败');
+
+                const o = data.data;
+                editingOrderId = o.id;
+                unlockForm();
+                revealOrderForm();
+
+                document.getElementById('customerName').value = o.customer_name || '';
+                document.getElementById('contactPerson').value = o.contact_person || '';
+                document.getElementById('contactPhone').value = o.contact_phone || '';
+                document.getElementById('customerAddress').value = o.customer_address || '';
+                document.getElementById('plannedDeliveryDate').value = o.planned_delivery_date || o.order_date || '';
+                document.getElementById('orderAmount').value = o.total_amount != null ? o.total_amount : '';
+                document.getElementById('remarks').value = o.remarks || '';
+
+                setProductsFromExtracted(o.products || []);
+
+                closeOrderDetail();
+                closeOrderList();
+                showSuccess('已进入编辑模式，修改后点击保存');
+            } catch (e) {
+                showError('加载编辑失败：' + e.message);
+            }
+        }
+
+        async function deleteCurrentOrder() {
+            if (!currentOrderId) return;
+            const confirmed = await customConfirm('确定删除此订单？', '确认删除');
+            if (!confirmed) return;
+            try {
+                const resp = await fetch(`${getApiUrl('order', 'deleteOrder')}/${currentOrderId}`, {
+                    method: 'DELETE',
+                    headers: authHeaders()
+                });
+                const data = await resp.json();
+                assertApiOk(resp, data, '删除失败');
+                showSuccess('订单已删除');
+                closeOrderDetail();
+                openOrderList();
+            } catch (e) {
+                showError('删除失败：' + e.message);
+            }
+        }
+
+        // ========== Event Bindings ==========
+        document.getElementById('goHomeBtn').addEventListener('click', goHome);
+        document.getElementById('orderListBtn').addEventListener('click', openOrderList);
+        document.getElementById('sendBtn').addEventListener('click', sendChat);
+        document.getElementById('chatInput').addEventListener('keydown', handleChatKeydown);
+        document.getElementById('attachBtn').addEventListener('click', () => document.getElementById('fileInput').click());
+        document.getElementById('fileInput').addEventListener('change', onFileChange);
+        document.getElementById('addProductBtn').addEventListener('click', () => addLineProduct());
+        document.getElementById('btnSaveOrder').addEventListener('click', saveOrder);
+        document.getElementById('btnClearForm').addEventListener('click', clearForm);
+        document.getElementById('btnExportOrder').addEventListener('click', exportCurrentOrder);
+        document.getElementById('btnEditOrder').addEventListener('click', editCurrentOrder);
+        document.getElementById('btnDeleteOrder').addEventListener('click', deleteCurrentOrder);
+
+        // Close dialogs on mask click
+        document.querySelectorAll('[data-close]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const dialogId = btn.dataset.close;
+                document.getElementById(dialogId).classList.add('hidden');
+            });
+        });
+
+        document.querySelectorAll('.dialog-mask').forEach(mask => {
+            mask.addEventListener('click', (e) => {
+                if (e.target === mask) mask.classList.add('hidden');
+            });
+        });
+
+        // Search input
+        document.getElementById('searchCustomer').addEventListener('input', () => loadOrderList());
+
+        // ========== Init ==========
+        hideOrderForm();
+    </script>
+</body>
+</html>

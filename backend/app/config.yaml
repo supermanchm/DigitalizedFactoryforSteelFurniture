@@ -1,0 +1,366 @@
+# ============================================
+# 钢制家具数字化工厂 - 统一配置文件
+# ============================================
+# 所有模块的配置集中在此文件中
+# 如需调整业务参数，请直接编辑部署目录中的 config.yaml 并重启 app 容器使其重新加载
+
+# ============================================
+# 公共配置
+# ============================================
+
+# LLM 配置（所有模块共享）
+llm:
+  provider: "dashscope"  # 通义千问
+  base_url: "${DASHSCOPE_BASE_URL}"  # 从环境变量读取
+  model: "${DASHSCOPE_MODEL}"  # 从环境变量读取
+  api_key: "${DASHSCOPE_API_KEY}"  # 从环境变量读取
+  max_tokens: 8000
+  temperature: 0.1  # 低温度，确保参数提取准确
+
+# ============================================
+# Design 模块配置（AI 智能设计）
+# ============================================
+
+design:
+  # ========== 产品系列定义（带设计参数模板，全系统 series_code 以此为准）==========
+  product_series:
+    - code: "activity_cabinet"
+      name: "活动柜"
+      description: "带轮子可移动，通常较矮，有抽屉"
+      param_ranges:
+        width: { min: 300, max: 1500, step: 50, unit: "mm" }
+        depth: { min: 400, max: 800, step: 50, unit: "mm" }
+        height: { min: 600, max: 1000, step: 100, unit: "mm" }
+        wheel_height: { min: 50, max: 150, step: 10, unit: "mm" }
+        drawer_count: { min: 1, max: 5 }
+        drawer_height: { min: 100, max: 300, step: 10, unit: "mm" }
+      default_packaging: "包材"
+
+    - code: "activity_cabinet_test"
+      name: "活动柜-test"
+      description: "带轮子可移动，通常较矮，有抽屉"
+      param_ranges:
+        width: { min: 300, max: 1500, step: 50, unit: "mm" }
+        depth: { min: 400, max: 800, step: 50, unit: "mm" }
+        height: { min: 600, max: 1000, step: 100, unit: "mm" }
+        wheel_height: { min: 50, max: 150, step: 10, unit: "mm" }
+        drawer_count: { min: 1, max: 5 }
+        drawer_height: { min: 100, max: 300, step: 10, unit: "mm" }
+      default_packaging: "包材" 
+    
+    - code: "wall_cabinet"
+      name: "靠墙柜"
+      description: "靠墙放置，可以有门板或抽屉"
+      param_ranges:
+        width: { min: 600, max: 2000, step: 100, unit: "mm" }
+        depth: { min: 400, max: 600, step: 50, unit: "mm" }
+        height: { min: 800, max: 2000, step: 100, unit: "mm" }
+        drawer_count: { min: 0, max: 10 }
+        drawer_height: { min: 100, max: 400, step: 10, unit: "mm" }
+      default_packaging: "半包材"
+    
+    - code: "file_cabinet"
+      name: "文件柜"
+      description: "用于存放文件档案，通常较高"
+      param_ranges:
+        width: { min: 800, max: 1200, step: 100, unit: "mm" }
+        depth: { min: 500, max: 700, step: 50, unit: "mm" }
+        height: { min: 1200, max: 2000, step: 100, unit: "mm" }
+        drawer_count: { min: 2, max: 8 }
+        drawer_height: { min: 100, max: 300, step: 10, unit: "mm" }
+      default_packaging: "包材"
+    
+    - code: "tool_cabinet"
+      name: "工具柜"
+      description: "存放工具配件，抽屉较多"
+      param_ranges:
+        width: { min: 600, max: 1500, step: 100, unit: "mm" }
+        depth: { min: 500, max: 800, step: 50, unit: "mm" }
+        height: { min: 800, max: 1200, step: 100, unit: "mm" }
+        drawer_count: { min: 3, max: 10 }
+        drawer_height: { min: 100, max: 250, step: 10, unit: "mm" }
+      default_packaging: "不包材"
+    
+    - code: "locker_cabinet"
+      name: "更衣柜"
+      description: "用于员工更衣，有多个门"
+      param_ranges:
+        width: { min: 300, max: 600, step: 50, unit: "mm" }
+        depth: { min: 400, max: 600, step: 50, unit: "mm" }
+        height: { min: 1500, max: 2000, step: 100, unit: "mm" }
+        door_count: { min: 2, max: 12 }
+      default_packaging: "半包材"
+
+  # ========== 全局配件库（所有柜体共享）==========
+  parts:
+    locks:
+      - { code: "LK001", name: "标准蓝锁", image: "/static/assets/parts/locks/lk001.svg", category: "标准" }
+      - { code: "LK002", name: "标准黑锁", image: "/static/assets/parts/locks/lk002.svg", category: "标准" }
+      - { code: "LK003", name: "标准白锁", image: "/static/assets/parts/locks/lk003.svg", category: "标准" }
+      - { code: "LK004", name: "安全锁 A", image: "/static/assets/parts/locks/lk004.svg", category: "安全" }
+      - { code: "LK005", name: "安全锁 B", image: "/static/assets/parts/locks/lk005.svg", category: "安全" }
+
+    hinges:
+      - { code: "HG001", name: "标准铰链 A", image: "/static/assets/parts/hinges/hg001.svg", category: "标准" }
+      - { code: "HG002", name: "标准铰链 B", image: "/static/assets/parts/hinges/hg002.svg", category: "标准" }
+      - { code: "HG003", name: "安全铰链", image: "/static/assets/parts/hinges/hg003.svg", category: "安全" }
+      - { code: "HG004", name: "阻尼铰链", image: "/static/assets/parts/hinges/hg004.svg", category: "阻尼" }
+
+  # 包装方式配置
+  packaging:
+    methods:
+      - "包材"
+      - "半包材"
+      - "不包材"
+
+  # AI 提示词模板
+  prompts:
+    param_extraction: |
+      你是一个钢制家具参数提取专家。用户会描述他们需要的柜子，请从描述中提取以下参数：
+
+      参数列表：
+      - product_series / series_code: 产品系列（活动柜/靠墙柜/文件柜/工具柜/更衣柜）
+      - width: 柜体宽度（mm）
+      - depth: 柜体深度（mm）
+      - height: 柜体高度（mm）
+      - wheel_height: 轮子高度（mm）
+      - drawer_height: 单个抽屉高度（mm）
+      - drawer_count: 抽屉数量
+      - front_panel_height: 前板高度（mm）
+      - front_panel_width: 前板宽度（mm）
+      - bend_radius: 折弯半径（mm）
+      - lock_code: 锁具代码（如 LK001）
+      - hinge_code: 铰链代码（如 HG001）
+      - packaging_method: 包装方式（如"包材"、"半包材"、"不包材"，用户有提到就提取，没有就留空）
+
+      单位转换规则：
+      - 如果用户输入的是"米"或"公分"，请转换为 mm
+      - 1 米 = 1000mm, 1 公分 = 10mm
+
+      请仅返回 JSON 格式，不要返回其他内容：
+      {{
+        "series_code": "产品系列编码",
+        "series_name": "产品系列名称",
+        "width": 数值,
+        "depth": 数值,
+        "height": 数值,
+        "wheel_height": 数值,
+        "drawer_height": 数值,
+        "drawer_count": 数值,
+        "front_panel_height": 数值,
+        "front_panel_width": 数值,
+        "bend_radius": 数值,
+        "lock_code": "代码",
+        "hinge_code": "代码",
+        "packaging_method": "包装方式"
+      }}
+
+      如果某个参数用户没有提到，填写 null 或空字符串。
+
+# ============================================
+# Order 模块配置（智能下单）
+# ============================================
+
+order:
+  # ========== 订单产品类型定义（动态字段配置）==========
+  product_types:
+    - code: "cabinet"
+      name: "柜类"
+      fields:
+        - { code: "width", label: "宽度", type: "number", unit: "mm" }
+        - { code: "depth", label: "深度", type: "number", unit: "mm" }
+        - { code: "height", label: "高度", type: "number", unit: "mm" }
+        - { code: "drawer_count", label: "抽屉数量", type: "number" }
+        - { code: "lock_require", label: "锁具要求", type: "text" }
+        - { code: "hinge_require", label: "铰链要求", type: "text" }
+
+    - code: "chair"
+      name: "椅类"
+      fields:
+        - { code: "seat_width", label: "座宽", type: "number", unit: "mm" }
+        - { code: "seat_depth", label: "座深", type: "number", unit: "mm" }
+        - { code: "seat_height", label: "座高", type: "number", unit: "mm" }
+        - { code: "has_backrest", label: "靠背", type: "boolean" }
+        - { code: "has_armrest", label: "扶手", type: "boolean" }
+        - { code: "has_wheels", label: "滚轮", type: "boolean" }
+
+    - code: "desk"
+      name: "桌类"
+      fields:
+        - { code: "length", label: "长度", type: "number", unit: "mm" }
+        - { code: "width", label: "宽度", type: "number", unit: "mm" }
+        - { code: "height", label: "高度", type: "number", unit: "mm" }
+        - { code: "has_drawer", label: "带抽屉", type: "boolean" }
+        - { code: "has_shelf", label: "带层板", type: "boolean" }
+
+  # 订单号前缀
+  order_prefix: "ORD"
+
+  # 订单状态
+  statuses:
+    - "待确认"
+    - "已确认"
+    - "生产中"
+    - "已完成"
+    - "已取消"
+
+  # 默认交期（天）
+  default_delivery_days: 15
+
+  # 支付方式
+  payment_methods:
+    - "银行转账"
+    - "支付宝"
+    - "微信支付"
+    - "信用证"
+
+  # 客户配置
+  customer:
+    # 客户类型
+    types:
+      - "经销商"
+      - "终端客户"
+      - "出口客户"
+
+    # 付款条款
+    payment_terms:
+      - "全款预付"
+      - "50% 预付 +50% 发货前"
+      - "30% 预付 +70% 货到付款"
+
+  # AI 提示词模板
+  prompts:
+    order_extraction: |
+      你是一个订单信息提取专家。用户会描述一个订单需求，请从中提取：
+      1. 客户信息（客户名称、联系人、电话、地址）
+      2. 计划交付日期（YYYY-MM-DD，若用户未说明可留空字符串）
+      3. 订单总金额（数字，元；若未说明可填 0）
+      4. 产品明细：每一项必须包含 产品名称 product_name、型号 model、数量 quantity、单价 unit_price（均为必填含义；缺失时数量用 1、单价用 0 并在 JSON 中仍给出字段）
+
+      请仅返回一个 JSON 对象，不要输出其它说明或 markdown。
+      返回格式示例：
+      {{
+        "customer_name": "客户名称",
+        "contact_person": "联系人",
+        "contact_phone": "电话",
+        "customer_address": "地址",
+        "planned_delivery_date": "2026-06-01",
+        "total_amount": 12000.0,
+        "products": [
+          {{
+            "product_name": "活动柜",
+            "model": "AC-01",
+            "quantity": 10,
+            "unit_price": 500.0
+          }}
+        ]
+      }}
+
+      products 为数组，可包含多条。不要输出 product_type、params 等其它键。
+
+  # 包装方式配置
+  packaging:
+    methods:
+      - "包材"
+      - "半包材"
+      - "不包材"
+
+# ============================================
+# Quotation 模块配置（智能报价）
+# ============================================
+
+quotation:
+  # 默认利润率（系列费率表无对应行或与 quotation_config.profit_margin 均未设置时使用）
+  profit_margin: 0.20
+
+  quotation_config:
+    # 费率默认值（数据库 series_rates 无对应系列时使用；前端滑块可覆盖）
+    waste_rate: 0.03
+    manufacture_rate: 0.25
+    management_rate: 0.10
+    validity_days: 30
+    tax_rate: 0.13
+    currency: "CNY"
+    order_prefix: "QT"
+
+    template:
+      company_name: "南京维拓科技股份有限公司"
+      company_phone: "025-XXXXXXXX"
+      company_email: "info@witsoft.com"
+
+# ============================================
+# Production Plan 模块配置（生产计划 + 报工共享）
+# ============================================
+
+production_plan:
+  # 工序配置
+  processes:
+    - { code: "cutting", name: "下料", order: 1 }
+    - { code: "bending", name: "折弯", order: 2 }
+    - { code: "spraying", name: "喷涂", order: 3 }
+    - { code: "packing", name: "包装", order: 4 }
+
+  # 班组配置（单一真相源）
+  # 每个班组通过 department 字段声明归属部门；用户管理"部门→班组"级联下拉
+  # 由后端在 /api/production_plan/config 接口里按 department 字段反查聚合得到，
+  # 因此新增/修改班组只需在这里维护一处即可。
+  teams:
+    - { code: "cutting-1",  name: "1组", process: "cutting",  displayName: "下料-1组", department: "工厂" }
+    - { code: "cutting-2",  name: "2组", process: "cutting",  displayName: "下料-2组", department: "工厂" }
+    - { code: "bending-1",  name: "1组", process: "bending",  displayName: "折弯-1组", department: "工厂" }
+    - { code: "bending-2",  name: "2组", process: "bending",  displayName: "折弯-2组", department: "工厂" }
+    - { code: "spraying-1", name: "1组", process: "spraying", displayName: "喷涂-1组", department: "工厂" }
+    - { code: "spraying-2", name: "2组", process: "spraying", displayName: "喷涂-2组", department: "工厂" }
+    - { code: "packing-1",  name: "1组", process: "packing",  displayName: "包装-1组", department: "工厂" }
+    - { code: "packing-2",  name: "2组", process: "packing",  displayName: "包装-2组", department: "工厂" }
+
+  # 部门列表（仅声明部门名）
+  # 注意：此处不再列举班组明细——班组归属由 teams[*].department 字段声明，
+  # 后端会自动按 department 字段聚合并回填到接口返回的 departments[*].teams 中。
+  departments:
+    - { name: "工厂" }
+    - { name: "财务" }
+    - { name: "人事" }
+
+  # 编号前缀
+  plan_prefix: "PLAN"
+  task_prefix: "TASK"
+
+  # 计划状态
+  plan_statuses:
+    - "进行中"
+    - "已完成"
+
+  # 任务状态
+  task_statuses:
+    - "待生产"
+    - "生产中"
+    - "已完成"
+
+# ============================================
+# Equipment 模块配置（设备维保管理）
+# ============================================
+equipment:
+  equipment_types: ["冲床", "剪板机", "折弯机", "喷涂线"]
+  processes: ["下料", "折弯", "喷涂", "包装"]
+  inspectionTemplates:
+    - templateId: "PM-001"
+      templateName: "冲床日常点检"
+      type: "点检"
+      cycle: "每天"
+      status: "启用"
+      applicableEquipment: ["冲床", "剪板机"]
+      items:
+        - { name: "检查油位", content: "检查设备液压油是否在正常范围", standard: "油位 1/2-2/3", type: "定量" }
+        - { name: "检查气压", content: "检查压缩空气压力是否达标", standard: "0.5-0.7MPa", type: "定量" }
+        - { name: "检查模具", content: "检查模具是否松动", standard: "无松动", type: "定性" }
+  maintenanceTemplates:
+    - templateId: "BM-001"
+      templateName: "冲床月度保养"
+      type: "保养"
+      cycle: "每月"
+      status: "启用"
+      applicableEquipment: ["冲床"]
+      items:
+        - { name: "更换液压油", content: "更换设备液压油，确保新油清洁", standard: "新油清洁", type: "定性" }
+        - { name: "检查传动皮带", content: "检查传动皮带是否有磨损或裂纹", standard: "无磨损", type: "定性" }

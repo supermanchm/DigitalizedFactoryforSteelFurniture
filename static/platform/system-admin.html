@@ -1,0 +1,2303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统管理 - 行业化数字工厂</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #1677ff;
+            --primary-dark: #0958d9;
+            --cyan: #08979c;
+            --green: #10b981;
+            --red: #ef4444;
+            --orange: #f59e0b;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --text-muted: #94a3b8;
+            --card: rgba(255, 255, 255, 0.9);
+        }
+
+        body {
+            height: 100vh;
+            color: var(--text-main);
+            font-family: 'Microsoft YaHei', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background:
+                radial-gradient(circle at 8% 12%, rgba(22, 119, 255, 0.12) 0, rgba(22, 119, 255, 0) 30%),
+                radial-gradient(circle at 90% 10%, rgba(8, 151, 156, 0.12) 0, rgba(8, 151, 156, 0) 32%),
+                linear-gradient(135deg, #eef6ff 0%, #ffffff 48%, #effcff 100%);
+            overflow: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(22, 119, 255, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(22, 119, 255, 0.035) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 78%);
+        }
+
+        button, input, select, textarea {
+            font: inherit;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        .page {
+            width: min(1720px, calc(100% - 48px));
+            height: 100vh;
+            margin: 0 auto;
+            padding: 16px 0;
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+            overflow: hidden;
+        }
+
+        .topbar {
+            min-height: 68px;
+            position: sticky;
+            top: 16px;
+            z-index: 50;
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 12px 16px;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.94);
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+            backdrop-filter: blur(18px);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .logo {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            box-shadow: 0 10px 24px rgba(22, 119, 255, 0.16);
+            background: #fff;
+            padding: 4px;
+        }
+
+        .title-line h1 {
+            font-size: 21px;
+            line-height: 1.2;
+            font-weight: 800;
+            color: var(--text-main);
+            white-space: nowrap;
+        }
+
+        .subtitle {
+            margin-top: 3px;
+            color: var(--text-sub);
+            font-size: 12px;
+        }
+
+        .actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .btn {
+            height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 0 13px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            background: rgba(255, 255, 255, 0.72);
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 800;
+            transition: all 0.2s ease;
+        }
+
+        .btn svg {
+            width: 15px;
+            height: 15px;
+            stroke: currentColor;
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .btn:hover {
+            color: var(--primary-dark);
+            border-color: rgba(22, 119, 255, 0.28);
+            background: #fff;
+            transform: translateY(-1px);
+        }
+
+        .btn.primary {
+            border-color: transparent;
+            color: #fff;
+            background: linear-gradient(135deg, var(--primary), var(--cyan));
+            box-shadow: 0 12px 26px rgba(22, 119, 255, 0.18);
+        }
+
+        .btn.ghost {
+            color: var(--text-sub);
+        }
+
+        .btn.danger {
+            color: var(--red);
+            background: rgba(254, 242, 242, 0.86);
+            border-color: rgba(239, 68, 68, 0.18);
+        }
+
+        .btn.danger:hover {
+            background: #fef2f2;
+            border-color: rgba(239, 68, 68, 0.36);
+            color: #dc2626;
+        }
+
+        .main-panel {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            border-radius: 18px;
+            background: var(--card);
+            border: 1px solid rgba(226, 232, 240, 0.86);
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.055);
+            backdrop-filter: blur(14px);
+            overflow: hidden;
+        }
+
+        .panel-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 16px 18px;
+        }
+
+        .search-box {
+            width: min(100%, 360px);
+            position: relative;
+        }
+
+        .search-box input {
+            width: 100%;
+            height: 38px;
+            padding: 0 14px 0 38px;
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            border-radius: 999px;
+            color: var(--text-main);
+            font-size: 13px;
+            outline: none;
+            transition: all 0.22s ease;
+        }
+
+        .search-box input:focus {
+            border-color: rgba(22, 119, 255, 0.38);
+            box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.08);
+            background: #fff;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 13px;
+            top: 50%;
+            width: 15px;
+            height: 15px;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            z-index: 1;
+        }
+
+        .search-icon svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            stroke: currentColor;
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .user-count {
+            color: var(--text-sub);
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .table-wrapper {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            padding: 18px;
+        }
+
+        .user-table {
+            width: 100%;
+            border-collapse: collapse;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(255, 255, 255, 0.76);
+        }
+
+        .user-table th, .user-table td {
+            padding: 14px 16px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            text-align: left;
+            vertical-align: middle;
+            font-size: 13px;
+            line-height: 1.55;
+        }
+
+        .user-table th {
+            color: var(--text-muted);
+            background: rgba(248, 250, 252, 0.9);
+            font-weight: 900;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .user-table td {
+            color: var(--text-sub);
+        }
+
+        .user-table tbody tr {
+            transition: background 0.18s ease;
+        }
+
+        .user-table tbody tr:hover {
+            background: rgba(22, 119, 255, 0.04);
+        }
+
+        .username {
+            color: var(--text-main);
+            font-weight: 900;
+        }
+
+        .realname {
+            color: var(--text-main);
+            font-weight: 700;
+        }
+
+        .permission-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            height: 22px;
+            padding: 0 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            white-space: nowrap;
+            color: var(--primary-dark);
+            background: rgba(22, 119, 255, 0.1);
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .status-badge.active .status-dot {
+            background: var(--green);
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+        }
+
+        .status-badge.active {
+            color: #059669;
+        }
+
+        .status-badge.disabled .status-dot {
+            background: var(--text-muted);
+        }
+
+        .status-badge.disabled {
+            color: var(--text-muted);
+        }
+
+        .action-btns {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+
+        .action-btn {
+            height: 28px;
+            padding: 0 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: #fff;
+            color: var(--text-sub);
+            font-size: 12px;
+            font-weight: 800;
+            transition: all 0.18s ease;
+        }
+
+        .action-btn:hover {
+            color: var(--primary-dark);
+            border-color: rgba(22, 119, 255, 0.28);
+            background: rgba(22, 119, 255, 0.04);
+        }
+
+        .action-btn.disable {
+            color: var(--orange);
+            border-color: rgba(245, 158, 11, 0.18);
+        }
+
+        .action-btn.disable:hover {
+            background: rgba(245, 158, 11, 0.06);
+            border-color: rgba(245, 158, 11, 0.36);
+        }
+
+        .action-btn.enable {
+            color: var(--green);
+            border-color: rgba(16, 185, 129, 0.18);
+        }
+
+        .action-btn.enable:hover {
+            background: rgba(16, 185, 129, 0.06);
+            border-color: rgba(16, 185, 129, 0.36);
+        }
+
+        .action-btn.danger {
+            color: var(--red);
+            background: rgba(254, 242, 242, 0.6);
+            border-color: rgba(239, 68, 68, 0.16);
+        }
+
+        .action-btn.danger:hover {
+            background: #fef2f2;
+            border-color: rgba(239, 68, 68, 0.36);
+        }
+
+        /* Dialog styles */
+        .dialog-mask {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: rgba(15, 23, 42, 0.28);
+            backdrop-filter: blur(8px);
+        }
+
+        .dialog-mask.hidden {
+            display: none;
+        }
+
+        .dialog {
+            width: min(640px, calc(100vw - 48px));
+            max-height: min(780px, calc(100vh - 48px));
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.98);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            box-shadow: 0 30px 80px rgba(15, 23, 42, 0.24);
+        }
+
+        .dialog-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 18px 20px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            background: linear-gradient(135deg, rgba(22, 119, 255, 0.06), rgba(8, 151, 156, 0.04));
+        }
+
+        .dialog-title {
+            font-size: 18px;
+            font-weight: 900;
+        }
+
+        .dialog-subtitle {
+            margin-top: 5px;
+            color: var(--text-sub);
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .dialog-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(255, 255, 255, 0.84);
+            color: var(--text-sub);
+            font-size: 18px;
+            line-height: 1;
+        }
+
+        .dialog-body {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            padding: 20px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .form-field {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .form-field.full {
+            grid-column: 1 / -1;
+        }
+
+        .form-label {
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        .form-label .required {
+            color: var(--red);
+            margin-left: 3px;
+        }
+
+        .form-input, .form-select, .form-textarea {
+            width: 100%;
+            outline: none;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main);
+            padding: 0 12px;
+            font-size: 13px;
+            transition: all 0.2s ease;
+        }
+
+        .form-input, .form-select {
+            height: 40px;
+        }
+
+        .form-select {
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none;
+            padding-right: 36px;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+        }
+
+        .form-input:focus, .form-select:focus, .form-textarea:focus {
+            border-color: rgba(22, 119, 255, 0.42);
+            box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.08);
+            background: #fff;
+        }
+
+        .form-input::placeholder, .form-select::placeholder, .form-textarea::placeholder {
+            color: var(--text-muted);
+        }
+
+        .radio-group {
+            display: flex;
+            gap: 16px;
+        }
+
+        .radio-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-sub);
+            padding: 8px 16px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            transition: all 0.2s ease;
+        }
+
+        .radio-option:hover {
+            border-color: rgba(22, 119, 255, 0.3);
+        }
+
+        .radio-option.active {
+            border-color: rgba(16, 185, 129, 0.38);
+            background: rgba(16, 185, 129, 0.06);
+            color: #059669;
+        }
+
+        .radio-option.disabled-radio {
+            border-color: rgba(148, 163, 184, 0.28);
+            background: rgba(248, 250, 252, 0.8);
+            color: var(--text-muted);
+        }
+
+        .radio-dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2px solid rgba(148, 163, 184, 0.3);
+            display: grid;
+            place-items: center;
+            transition: all 0.2s ease;
+        }
+
+        .radio-option.active .radio-dot {
+            border-color: #059669;
+        }
+
+        .radio-option.active .radio-dot::after {
+            content: '';
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #059669;
+        }
+
+        .form-textarea {
+            min-height: 80px;
+            resize: vertical;
+            padding: 10px 12px;
+            line-height: 1.6;
+        }
+
+        .dialog-foot {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 14px 20px;
+            border-top: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(248, 250, 252, 0.86);
+        }
+
+        /* Tree select styles */
+        .tree-select {
+            position: relative;
+        }
+
+        .tree-trigger {
+            min-height: 40px;
+            max-height: 80px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            overflow: hidden;
+        }
+
+        .tree-trigger:hover {
+            border-color: rgba(22, 119, 255, 0.3);
+            background: #fff;
+        }
+
+        .tree-trigger.open {
+            border-color: rgba(22, 119, 255, 0.42);
+            box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.08);
+            background: #fff;
+        }
+
+        .tree-trigger.placeholder span {
+            color: var(--text-muted);
+        }
+
+        .tree-arrow {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            margin-top: 2px;
+            transition: transform 0.2s ease;
+        }
+
+        .tree-trigger.open .tree-arrow {
+            transform: rotate(180deg);
+        }
+
+        .tree-dropdown {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: 0;
+            z-index: 50;
+            max-height: 280px;
+            overflow: auto;
+            padding: 10px 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            background: rgba(255, 255, 255, 0.98);
+            box-shadow: 0 16px 40px rgba(15, 23, 42, 0.12);
+            backdrop-filter: blur(14px);
+            display: none;
+        }
+
+        .tree-dropdown.open {
+            display: block;
+        }
+
+        .tree-select-all {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.15s ease;
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--text-main);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            margin-bottom: 4px;
+        }
+
+        .tree-select-all:hover {
+            background: rgba(22, 119, 255, 0.06);
+        }
+
+        .tree-node {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.15s ease;
+            font-size: 13px;
+        }
+
+        .tree-node:hover {
+            background: rgba(22, 119, 255, 0.06);
+        }
+
+        .tree-node.level-1 {
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .tree-node.level-2 {
+            padding-left: 32px;
+            font-weight: 600;
+            color: var(--text-sub);
+        }
+
+        .tree-checkbox {
+            width: 16px;
+            height: 16px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            border: 1.5px solid rgba(148, 163, 184, 0.3);
+            background: #fff;
+            color: transparent;
+            font-size: 12px;
+            transition: all 0.15s ease;
+            flex-shrink: 0;
+        }
+
+        .tree-checkbox.checked {
+            border-color: var(--primary);
+            background: linear-gradient(135deg, var(--primary), var(--cyan));
+            color: #fff;
+        }
+
+        .tree-checkbox.partial {
+            border-color: var(--primary);
+            background: rgba(22, 119, 255, 0.12);
+            color: var(--primary);
+        }
+
+        .tree-label {
+            user-select: none;
+        }
+
+        .tree-selected-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            padding-right: 4px;
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .tree-selected-tags .tag {
+            flex-shrink: 0;
+            height: 20px;
+            padding: 0 6px;
+            font-size: 10px;
+        }
+
+        .tag-more {
+            display: inline-flex;
+            align-items: center;
+            height: 20px;
+            padding: 0 6px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 800;
+            white-space: nowrap;
+            color: var(--text-muted);
+            background: rgba(148, 163, 184, 0.12);
+            flex-shrink: 0;
+        }
+
+        /* Toast styles */
+        .toast-container {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.1);
+            backdrop-filter: blur(14px);
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-main);
+            animation: slideIn 0.3s ease;
+        }
+
+        .toast.success {
+            border-color: rgba(16, 185, 129, 0.24);
+            color: #059669;
+        }
+
+        .toast.error {
+            border-color: rgba(239, 68, 68, 0.24);
+            color: var(--red);
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(24px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        /* Tab navigation */
+        .tab-nav {
+            display: flex;
+            padding: 0 18px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(248, 250, 252, 0.6);
+            flex-shrink: 0;
+        }
+        .tab-btn {
+            height: 44px;
+            padding: 0 20px;
+            border: none;
+            border-bottom: 2px solid transparent;
+            background: transparent;
+            color: var(--text-sub);
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            bottom: -1px;
+        }
+        .tab-btn:hover { color: var(--primary-dark); background: rgba(22, 119, 255, 0.04); }
+        .tab-btn.active {
+            color: var(--primary-dark);
+            border-bottom-color: var(--primary);
+            background: rgba(255, 255, 255, 0.8);
+        }
+        .tab-panel { display: none; }
+        .tab-panel.active {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+        }
+        .material-table {
+            width: 100%;
+            border-collapse: collapse;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(255, 255, 255, 0.76);
+        }
+        .material-table th, .material-table td {
+            padding: 14px 16px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            text-align: left;
+            font-size: 13px;
+        }
+        .material-table th {
+            color: var(--text-muted);
+            background: rgba(248, 250, 252, 0.98);
+            font-weight: 900;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        .material-table td { color: var(--text-main); background: #fff; }
+        .material-table tbody tr:hover { background: rgba(22, 119, 255, 0.04); }
+        .material-name { font-weight: 900; }
+        .material-spec { font-weight: 700; }
+        .material-price { color: var(--primary-dark); font-weight: 800; }
+        .rate-highlight { color: var(--primary-dark); font-weight: 800; }
+        .delete-dialog { width: min(400px, calc(100vw - 48px)); }
+        .delete-content { display: flex; gap: 16px; padding: 20px; align-items: flex-start; }
+        .delete-icon {
+            width: 40px; height: 40px; display: grid; place-items: center;
+            border-radius: 12px; background: rgba(239, 68, 68, 0.1); color: var(--red); flex-shrink: 0;
+        }
+        .delete-icon svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2; fill: none; }
+        .delete-title { font-size: 16px; font-weight: 900; margin-bottom: 6px; }
+        .delete-warning { color: var(--text-sub); font-size: 13px; line-height: 1.6; }
+
+        @media (max-width: 760px) {
+            .page {
+                width: min(100% - 24px, 1720px);
+            }
+
+            .topbar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .actions {
+                justify-content: flex-start;
+            }
+
+            .panel-toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .search-box {
+                width: 100%;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .user-table {
+                font-size: 12px;
+            }
+
+            .user-table th, .user-table td {
+                padding: 10px 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <header class="topbar">
+            <div class="brand">
+                <img src="/common/platform-logo.svg" alt="行业化数字工厂 Logo" class="logo">
+                <div>
+                    <div class="title-line">
+                        <h1>系统管理</h1>
+                    </div>
+                    <div class="subtitle">用户、物料单价与产品系列费率管理</div>
+                </div>
+            </div>
+            <div class="actions">
+                <button class="btn ghost" type="button" onclick="goHome()">
+                    <svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+                    返回门户
+                </button>
+            </div>
+        </header>
+
+        <section class="main-panel">
+            <div class="tab-nav">
+                <button class="tab-btn active" type="button" data-tab="users">用户管理</button>
+                <button class="tab-btn" type="button" data-tab="materials">物料单价</button>
+                <button class="tab-btn" type="button" data-tab="rates">产品系列费率</button>
+            </div>
+
+            <div class="tab-panel active" data-panel="users">
+                <div class="panel-toolbar">
+                    <div class="search-box">
+                        <span class="search-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
+                        </span>
+                        <input type="text" id="searchInput" placeholder="搜索账户、姓名...">
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 16px;">
+                        <span class="user-count">共 <span id="userCount">0</span> 位用户</span>
+                        <button class="btn primary" type="button" id="addUserBtn">
+                            <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                            新增用户
+                        </button>
+                    </div>
+                </div>
+                <div class="table-wrapper">
+                    <table class="user-table">
+                        <thead>
+                            <tr>
+                                <th>账户</th>
+                                <th>姓名</th>
+                                <th>菜单权限</th>
+                                <th>状态</th>
+                                <th style="text-align: right;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="tab-panel" data-panel="materials">
+                <div class="panel-toolbar">
+                    <div class="search-box">
+                        <span class="search-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
+                        </span>
+                        <input type="text" id="materialSearchInput" placeholder="搜索物料名称、规格...">
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 16px;">
+                        <span class="user-count">共 <span id="materialCount">0</span> 个物料</span>
+                        <button class="btn primary" type="button" id="addMaterialBtn">
+                            <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                            新增物料
+                        </button>
+                    </div>
+                </div>
+                <div class="table-wrapper">
+                    <table class="material-table">
+                        <thead>
+                            <tr>
+                                <th style="width:25%;">物料名称</th>
+                                <th style="width:35%;">规格</th>
+                                <th style="width:12%;">单位</th>
+                                <th style="width:18%;">单价 (元)</th>
+                                <th style="width:10%;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="materialTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="tab-panel" data-panel="rates">
+                <div class="panel-toolbar">
+                    <div class="search-box">
+                        <span class="search-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
+                        </span>
+                        <input type="text" id="rateSearchInput" placeholder="搜索产品系列名称...">
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 16px;">
+                        <span class="user-count">共 <span id="rateCount">0</span> 个产品系列</span>
+                        <button class="btn primary" type="button" id="addRateBtn">
+                            <svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                            新增系列
+                        </button>
+                    </div>
+                </div>
+                <div class="table-wrapper">
+                    <table class="material-table">
+                        <thead>
+                            <tr>
+                                <th style="width:20%;">产品系列</th>
+                                <th style="width:13%;">损耗费率</th>
+                                <th style="width:13%;">制造成本费率</th>
+                                <th style="width:13%;">管理成本费率</th>
+                                <th style="width:13%;">利润率</th>
+                                <th style="width:13%;">增值税率</th>
+                                <th style="width:15%;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rateTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <div class="dialog-mask hidden" id="userDialog">
+        <div class="dialog" role="dialog" aria-modal="true">
+            <div class="dialog-head">
+                <div>
+                    <div class="dialog-title" id="dialogTitle">新增用户</div>
+                    <div class="dialog-subtitle" id="dialogSubtitle">创建新用户并分配菜单权限</div>
+                </div>
+                <button class="dialog-close" type="button" data-close-dialog>×</button>
+            </div>
+            <div class="dialog-body">
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label class="form-label">账户<span class="required">*</span></label>
+                        <input class="form-input" id="formAccount" placeholder="请输入登录账户">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label" id="passwordLabel">密码<span class="required">*</span></label>
+                        <input class="form-input" id="formPassword" type="password" placeholder="请输入密码">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">姓名<span class="required">*</span></label>
+                        <input class="form-input" id="formRealname" placeholder="请输入真实姓名">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">所属部门</label>
+                        <select class="form-select" id="formDepartment">
+                            <option value="">请选择部门（可选）</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">所属班组</label>
+                        <select class="form-select" id="formTeam" style="display:none;">
+                            <option value="">请选择班组（可选）</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">岗位</label>
+                        <input class="form-input" id="formJobTitle" placeholder="请输入岗位">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">邮箱</label>
+                        <input class="form-input" id="formEmail" type="email" placeholder="请输入邮箱">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">电话</label>
+                        <input class="form-input" id="formPhone" placeholder="请输入电话">
+                    </div>
+                    <div class="form-field full">
+                        <label class="form-label">菜单权限<span class="required">*</span></label>
+                        <div class="tree-select" id="treeSelect">
+                            <div class="tree-trigger" id="treeTrigger">
+                                <span class="tree-selected-tags" id="selectedTags">
+                                    <span class="placeholder">请选择菜单权限</span>
+                                </span>
+                                <svg class="tree-arrow" id="treeArrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M6 9l6 6 6-6"/>
+                                </svg>
+                            </div>
+                            <div class="tree-dropdown" id="treeDropdown">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-field full">
+                        <label class="form-label">状态</label>
+                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                            <div class="radio-group" id="statusRadioGroup">
+                                <div class="radio-option active" data-status="active">
+                                    <span class="radio-dot"></span>
+                                    启用
+                                </div>
+                                <div class="radio-option disabled-radio" data-status="disabled">
+                                    <span class="radio-dot"></span>
+                                    禁用
+                                </div>
+                            </div>
+                            <button class="btn danger" type="button" id="deleteUserBtn" style="display: none; height: 32px; font-size: 12px; padding: 0 12px;">
+                                <svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+                                删除用户
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-field full">
+                        <label class="form-label">备注</label>
+                        <textarea class="form-textarea" id="formRemark" placeholder="请输入备注信息"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="dialog-foot">
+                <button class="btn ghost" type="button" data-close-dialog>取消</button>
+                <button class="btn primary" type="button" id="submitBtn">确认保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除确认弹窗 -->
+    <div class="dialog-mask hidden" id="deleteConfirmDialog">
+        <div class="dialog" style="width: min(480px, calc(100vw - 48px)); max-height: 240px;" role="dialog" aria-modal="true">
+            <div class="dialog-head">
+                <div>
+                    <div class="dialog-title">确认删除</div>
+                </div>
+                <button class="dialog-close" type="button" onclick="closeDeleteConfirm()">×</button>
+            </div>
+            <div class="dialog-body" style="padding: 20px;">
+                <p id="deleteConfirmText" style="font-size: 14px; line-height: 1.6; color: var(--text-sub);"></p>
+            </div>
+            <div class="dialog-foot">
+                <button class="btn ghost" type="button" onclick="closeDeleteConfirm()">取消</button>
+                <button class="btn danger" type="button" id="confirmDeleteBtn">确认删除</button>
+            </div>
+        </div>
+    </div>
+
+
+    <div class="dialog-mask hidden" id="materialDialog">
+        <div class="dialog" role="dialog" aria-modal="true">
+            <div class="dialog-head">
+                <div><div class="dialog-title" id="materialDialogTitle">新增物料</div></div>
+                <button class="dialog-close" type="button" data-material-close>×</button>
+            </div>
+            <div class="dialog-body">
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label class="form-label">物料名称<span class="required">*</span></label>
+                        <input class="form-input" id="formMaterialName" placeholder="请输入物料名称">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">规格<span class="required">*</span></label>
+                        <input class="form-input" id="formMaterialSpec" placeholder="请输入规格型号">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">单位<span class="required">*</span></label>
+                        <input class="form-input" id="formMaterialUnit" placeholder="如: kg、个、套">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">单价(元)<span class="required">*</span></label>
+                        <input class="form-input" id="formMaterialPrice" type="number" step="0.01" min="0" placeholder="请输入单价">
+                    </div>
+                </div>
+            </div>
+            <div class="dialog-foot">
+                <button class="btn ghost" type="button" data-material-close>取消</button>
+                <button class="btn primary" type="button" id="materialSubmitBtn">确认保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="dialog-mask hidden" id="materialDeleteDialog">
+        <div class="dialog delete-dialog" role="dialog" aria-modal="true">
+            <div class="delete-content">
+                <div class="delete-icon"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></div>
+                <div class="delete-text">
+                    <div class="delete-title">删除物料</div>
+                    <div class="delete-warning">确认要删除 <span class="delete-username" id="materialDeleteInfo"></span> 吗？此操作不可恢复。</div>
+                </div>
+            </div>
+            <div class="dialog-foot">
+                <button class="btn ghost" type="button" data-material-delete-close>取消</button>
+                <button class="btn danger" type="button" id="confirmMaterialDeleteBtn">确认删除</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="dialog-mask hidden" id="rateDialog">
+        <div class="dialog" role="dialog" aria-modal="true">
+            <div class="dialog-head">
+                <div><div class="dialog-title" id="rateDialogTitle">新增产品系列费率</div></div>
+                <button class="dialog-close" type="button" data-rate-close>×</button>
+            </div>
+            <div class="dialog-body">
+                <div class="form-grid">
+                    <div class="form-field full" id="rateSeriesSelectWrap">
+                        <label class="form-label">产品系列<span class="required">*</span></label>
+                        <select class="form-select" id="formRateSeriesCode">
+                            <option value="">请选择产品系列</option>
+                        </select>
+                        <p style="margin-top:6px;font-size:12px;color:var(--text-muted);">从 config.yaml 的 design.product_series 选择，不可手填编码</p>
+                    </div>
+                    <div class="form-field full" id="rateSeriesNameWrap" style="display:none;">
+                        <label class="form-label">产品系列名称</label>
+                        <input class="form-input" id="formRateSeriesName" readonly>
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">损耗费率(%)<span class="required">*</span></label>
+                        <input class="form-input" id="formLossRate" type="number" step="0.1" min="0" max="100">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">制造成本费率(%)<span class="required">*</span></label>
+                        <input class="form-input" id="formManufactureRate" type="number" step="0.1" min="0" max="100">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">管理成本费率(%)<span class="required">*</span></label>
+                        <input class="form-input" id="formManagementRate" type="number" step="0.1" min="0" max="100">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">利润率(%)<span class="required">*</span></label>
+                        <input class="form-input" id="formProfitRate" type="number" step="0.1" min="0" max="100">
+                    </div>
+                    <div class="form-field full">
+                        <label class="form-label">增值税率(%)<span class="required">*</span></label>
+                        <input class="form-input" id="formTaxRate" type="number" step="0.1" min="0" max="100">
+                    </div>
+                </div>
+            </div>
+            <div class="dialog-foot">
+                <button class="btn ghost" type="button" data-rate-close>取消</button>
+                <button class="btn primary" type="button" id="rateSubmitBtn">确认保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="dialog-mask hidden" id="rateDeleteDialog">
+        <div class="dialog delete-dialog" role="dialog" aria-modal="true">
+            <div class="delete-content">
+                <div class="delete-icon"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></div>
+                <div class="delete-text">
+                    <div class="delete-title">删除费率配置</div>
+                    <div class="delete-warning">确认要删除 <span class="delete-username" id="rateDeleteInfo"></span> 的费率配置吗？此操作不可恢复。</div>
+                </div>
+            </div>
+            <div class="dialog-foot">
+                <button class="btn ghost" type="button" data-rate-delete-close>取消</button>
+                <button class="btn danger" type="button" id="confirmRateDeleteBtn">确认删除</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="/common/api-config.js"></script>
+    <script src="/common/auth-guard.js"></script>
+    <script src="/assets/js/dialog.js"></script>
+    <script src="/assets/js/app.js"></script>
+    <script>
+        requireLogin();
+
+
+
+        function goHome() { window.location.href = '/common/index.html'; }
+
+        // ========== Menu tree data (映射 MENU_LABELS) ==========
+        const menuTree = [
+            { id: 'design', label: 'AI 智能设计', children: [] },
+            { id: 'quotation', label: '智能报价', children: [] },
+            { id: 'order', label: '智能下单', children: [] },
+            { id: 'production_plan', label: '生产计划', children: [] },
+            { id: 'production_report', label: '生产报工', children: [] },
+            {
+                id: 'equipment', label: '设备管理', children: [
+                    { id: 'equipment', label: '设备管理' }
+                ]
+            },
+            {
+                id: 'maintenance_execution', label: '维保任务执行', children: [
+                    { id: 'maintenance_execution', label: '维保任务执行' }
+                ]
+            },
+            { id: 'system', label: '系统管理', children: [] }
+        ];
+
+        // ========== 全局状态 ==========
+        let usersData = [];
+        let editingUserId = null;
+        let selectedPermissions = new Set();
+        let treeOpen = false;
+        let selectedStatus = 'active';
+
+        // ========== 部门-班组数据 ==========
+        let productionConfig = null;
+
+        async function loadProductionConfig() {
+            try {
+                const resp = await fetch(getApiUrl('production_plan', 'getConfig'), { headers: authHeaders() });
+                const data = await resp.json();
+                productionConfig = data.data;
+                populateDepartmentSelect();
+            } catch (e) {
+                console.error('加载生产配置失败', e);
+            }
+        }
+
+        function populateDepartmentSelect() {
+            const sel = document.getElementById('formDepartment');
+            if (!productionConfig) return;
+            sel.innerHTML = '<option value="">请选择部门（可选）</option>';
+            (productionConfig.departments || []).forEach(dept => {
+                sel.innerHTML += `<option value="${dept.name}">${dept.name}</option>`;
+            });
+        }
+
+        function onDepartmentChange() {
+            const dept = document.getElementById('formDepartment').value;
+            const teamSel = document.getElementById('formTeam');
+            teamSel.innerHTML = '<option value="">请选择班组（可选）</option>';
+
+            if (!dept) { teamSel.style.display = 'none'; return; }
+
+            let teams = [];
+            const deptConfig = (productionConfig.departments || []).find(d => d.name === dept);
+            if (deptConfig && Array.isArray(deptConfig.teams) && deptConfig.teams.length > 0) {
+                teams = deptConfig.teams.map(t => ({ code: t.code, name: t.name }));
+            } else {
+                teams = (productionConfig.teams || [])
+                    .filter(t => t.department === dept)
+                    .map(t => ({ code: t.code, name: t.displayName || t.name }));
+            }
+
+            if (teams.length === 0) {
+                teamSel.style.display = 'none';
+                return;
+            }
+            teams.forEach(team => {
+                teamSel.innerHTML += `<option value="${team.code}">${team.name}</option>`;
+            });
+            teamSel.style.display = 'block';
+        }
+
+        // ========== Tree select ==========
+        function getAllLeafIds() {
+            const ids = new Set();
+            menuTree.forEach(m => {
+                if (m.children && m.children.length > 0) {
+                    m.children.forEach(c => ids.add(c.id));
+                } else {
+                    ids.add(m.id);
+                }
+            });
+            return ids;
+        }
+
+        function renderTree() {
+            const dropdown = document.getElementById('treeDropdown');
+            dropdown.innerHTML = '';
+
+            const selectAllDiv = document.createElement('div');
+            selectAllDiv.className = 'tree-select-all';
+            selectAllDiv.innerHTML = `
+                <span class="tree-checkbox" id="selectAllCheckbox"></span>
+                <span class="tree-label">全选</span>
+            `;
+            selectAllDiv.addEventListener('click', handleSelectAll);
+            dropdown.appendChild(selectAllDiv);
+
+            menuTree.forEach(node => {
+                dropdown.appendChild(createTreeNode(node, 1));
+                if (node.children) {
+                    node.children.forEach(child => {
+                        dropdown.appendChild(createTreeNode(child, 2));
+                    });
+                }
+            });
+
+            updateSelectAllState();
+        }
+
+        function handleSelectAll() {
+            const leafIds = Array.from(getAllLeafIds());
+            const allSelected = leafIds.every(id => selectedPermissions.has(id));
+
+            if (allSelected) {
+                selectedPermissions.clear();
+            } else {
+                leafIds.forEach(id => selectedPermissions.add(id));
+            }
+
+            updateTreeState();
+            updateSelectAllState();
+        }
+
+        function updateSelectAllState() {
+            const checkbox = document.getElementById('selectAllCheckbox');
+            if (!checkbox) return;
+
+            const leafIds = Array.from(getAllLeafIds());
+            const allSelected = leafIds.length > 0 && leafIds.every(id => selectedPermissions.has(id));
+            const someSelected = leafIds.some(id => selectedPermissions.has(id));
+
+            checkbox.className = 'tree-checkbox';
+            if (allSelected) {
+                checkbox.classList.add('checked');
+                checkbox.textContent = '✓';
+            } else if (someSelected) {
+                checkbox.classList.add('partial');
+                checkbox.textContent = '—';
+            } else {
+                checkbox.textContent = '';
+            }
+        }
+
+        function createTreeNode(node, level) {
+            const div = document.createElement('div');
+            div.className = `tree-node level-${level}`;
+            div.dataset.id = node.id;
+
+            const hasChildren = node.children && node.children.length > 0;
+            const isChecked = selectedPermissions.has(node.id);
+            const isPartial = hasChildren && !isChecked && node.children.some(c => selectedPermissions.has(c.id));
+
+            let checkboxClass = 'tree-checkbox';
+            if (isChecked) checkboxClass += ' checked';
+            else if (isPartial) checkboxClass += ' partial';
+
+            div.innerHTML = `
+                <span class="${checkboxClass}">${isChecked ? '✓' : (isPartial ? '—' : '')}</span>
+                <span class="tree-label">${node.label}</span>
+            `;
+
+            div.addEventListener('click', () => {
+                if (hasChildren) {
+                    const allChecked = node.children.every(c => selectedPermissions.has(c.id));
+                    node.children.forEach(c => {
+                        if (allChecked) selectedPermissions.delete(c.id);
+                        else selectedPermissions.add(c.id);
+                    });
+                    selectedPermissions.delete(node.id);
+                } else {
+                    if (selectedPermissions.has(node.id)) selectedPermissions.delete(node.id);
+                    else selectedPermissions.add(node.id);
+                }
+                updateTreeState();
+            });
+
+            return div;
+        }
+
+        function updateTreeState() {
+            document.querySelectorAll('.tree-node').forEach(node => {
+                const id = node.dataset.id;
+                const checkbox = node.querySelector('.tree-checkbox');
+                const isChecked = selectedPermissions.has(id);
+                const parent = menuTree.find(m => m.children && m.children.some(c => c.id === id));
+                const isPartial = !isChecked && parent && parent.children.some(c => selectedPermissions.has(c.id));
+
+                checkbox.className = 'tree-checkbox';
+                if (isChecked) {
+                    checkbox.classList.add('checked');
+                    checkbox.textContent = '✓';
+                } else if (isPartial) {
+                    checkbox.classList.add('partial');
+                    checkbox.textContent = '—';
+                } else {
+                    checkbox.textContent = '';
+                }
+            });
+
+            updateSelectedTags();
+            updateSelectAllState();
+        }
+
+        function updateSelectedTags() {
+            const container = document.getElementById('selectedTags');
+            if (selectedPermissions.size === 0) {
+                container.innerHTML = '<span class="placeholder">请选择菜单权限</span>';
+                return;
+            }
+
+            const allLabels = {};
+            menuTree.forEach(m => {
+                allLabels[m.id] = m.label;
+                if (m.children) m.children.forEach(c => allLabels[c.id] = c.label);
+            });
+
+            container.innerHTML = '';
+            const maxDisplay = 5;
+            const items = Array.from(selectedPermissions);
+            const displayItems = items.slice(0, maxDisplay);
+            const overflow = items.length - maxDisplay;
+
+            displayItems.forEach(id => {
+                const tag = document.createElement('span');
+                tag.className = 'tag';
+                tag.textContent = allLabels[id] || id;
+                container.appendChild(tag);
+            });
+
+            if (overflow > 0) {
+                const moreTag = document.createElement('span');
+                moreTag.className = 'tag-more';
+                moreTag.textContent = `+${overflow}`;
+                container.appendChild(moreTag);
+            }
+        }
+
+        // ========== 用户列表 ==========
+        async function loadUsers() {
+            const tbody = document.getElementById('userTableBody');
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">加载中...</td></tr>';
+
+            try {
+                const resp = await fetch(getApiUrl('platform', 'listUsers'), {
+                    headers: { ...authHeaders() }
+                });
+
+                if (resp.status === 401 || resp.status === 403) {
+                    clearAuth();
+                    window.location.href = '/common/login.html';
+                    return;
+                }
+
+                const data = await resp.json();
+                assertApiOk(resp, data, '加载失败');
+                usersData = data.data || [];
+                renderTable();
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#ef4444;">❌ 加载失败：${e.message}</td></tr>`;
+            }
+        }
+
+        function renderTable(filter = '') {
+            const tbody = document.getElementById('userTableBody');
+            const countEl = document.getElementById('userCount');
+            tbody.innerHTML = '';
+
+            const filtered = usersData.filter(u =>
+                u.username.toLowerCase().includes(filter.toLowerCase()) ||
+                (u.display_name && u.display_name.includes(filter))
+            );
+
+            countEl.textContent = filtered.length;
+
+            const allLabels = {};
+            menuTree.forEach(m => { allLabels[m.id] = m.label; });
+
+            filtered.forEach(user => {
+                const tr = document.createElement('tr');
+                const statusClass = user.status === 'active' ? 'active' : 'disabled';
+                const statusText = user.status === 'active' ? '启用' : '禁用';
+
+                let tagsHtml = '';
+                if (user.menu_permissions) {
+                    Object.entries(user.menu_permissions).forEach(([key, val]) => {
+                        if (val) {
+                            tagsHtml += `<span class="tag">${allLabels[key] || key}</span>`;
+                        }
+                    });
+                }
+
+                const enableDisableBtn = user.username === 'admin' ? '' :
+                    (user.status === 'active'
+                        ? `<button class="action-btn disable" data-toggle="${user.id}">禁用</button>`
+                        : `<button class="action-btn enable" data-toggle="${user.id}">启用</button>`);
+
+                tr.innerHTML = `
+                    <td><span class="username">${user.username}</span></td>
+                    <td><span class="realname">${user.display_name || '-'}</span></td>
+                    <td><div class="permission-tags">${tagsHtml || '<span style="color:#94a3b8;">无</span>'}</div></td>
+                    <td><span class="status-badge ${statusClass}"><span class="status-dot"></span>${statusText}</span></td>
+                    <td style="text-align: right;">
+                        <div class="action-btns">
+                            <button class="action-btn" data-edit="${user.id}">编辑</button>
+                            ${enableDisableBtn}
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ========== 状态单选按钮 ==========
+        function updateStatusRadio() {
+            document.querySelectorAll('.radio-option').forEach(o => {
+                o.classList.remove('active', 'disabled-radio');
+                o.classList.add(o.dataset.status === selectedStatus ? 'active' : 'disabled-radio');
+            });
+        }
+
+        // ========== 表单操作 ==========
+        function clearForm() {
+            document.getElementById('formAccount').value = '';
+            document.getElementById('formPassword').value = '';
+            document.getElementById('formRealname').value = '';
+            document.getElementById('formDepartment').value = '';
+            document.getElementById('formTeam').style.display = 'none';
+            document.getElementById('formJobTitle').value = '';
+            document.getElementById('formEmail').value = '';
+            document.getElementById('formPhone').value = '';
+            selectedStatus = 'active';
+            updateStatusRadio();
+            document.getElementById('formRemark').value = '';
+            selectedPermissions.clear();
+            updateSelectedTags();
+            updateTreeState();
+        }
+
+        function openAddUser() {
+            editingUserId = null;
+            document.getElementById('dialogTitle').textContent = '新增用户';
+            document.getElementById('dialogSubtitle').textContent = '创建新用户并分配菜单权限';
+            document.getElementById('passwordLabel').innerHTML = '密码<span class="required">*</span>';
+            document.getElementById('formPassword').required = true;
+            clearForm();
+            document.getElementById('userDialog').classList.remove('hidden');
+        }
+
+        function openEdit(userId) {
+            const user = usersData.find(u => u.id === userId);
+            if (!user) return;
+
+            editingUserId = userId;
+            document.getElementById('dialogTitle').textContent = '编辑用户';
+            document.getElementById('dialogSubtitle').textContent = `修改用户 ${user.username} 的信息`;
+            document.getElementById('passwordLabel').innerHTML = '密码<span style="color: var(--text-muted); font-weight: 600; font-size: 12px;">（留空则不修改）</span>';
+            document.getElementById('formPassword').required = false;
+
+            document.getElementById('formAccount').value = user.username;
+            document.getElementById('formPassword').value = '';
+            document.getElementById('formRealname').value = user.display_name || '';
+            document.getElementById('formDepartment').value = user.department || '';
+            onDepartmentChange();
+            if (user.team) {
+                document.getElementById('formTeam').value = user.team;
+                document.getElementById('formTeam').style.display = 'block';
+            } else {
+                document.getElementById('formTeam').style.display = 'none';
+            }
+            document.getElementById('formJobTitle').value = user.job_title || '';
+            document.getElementById('formEmail').value = user.email || '';
+            document.getElementById('formPhone').value = user.phone || '';
+
+            // admin 账号状态固定，不显示删除按钮
+            if (user.username === 'admin') {
+                selectedStatus = 'active';
+                document.getElementById('statusRadioGroup').style.pointerEvents = 'none';
+                document.getElementById('statusRadioGroup').style.opacity = '0.5';
+                document.getElementById('deleteUserBtn').style.display = 'none';
+            } else {
+                selectedStatus = user.status || 'active';
+                document.getElementById('statusRadioGroup').style.pointerEvents = 'auto';
+                document.getElementById('statusRadioGroup').style.opacity = '1';
+                document.getElementById('deleteUserBtn').style.display = 'inline-flex';
+            }
+            updateStatusRadio();
+            document.getElementById('formRemark').value = user.remark || '';
+
+            selectedPermissions.clear();
+            if (user.menu_permissions) {
+                Object.entries(user.menu_permissions).forEach(([key, val]) => {
+                    if (val) selectedPermissions.add(key);
+                });
+            }
+            updateSelectedTags();
+            updateTreeState();
+
+            document.getElementById('userDialog').classList.remove('hidden');
+        }
+
+        async function toggleUserStatus(userId) {
+            const user = usersData.find(u => u.id === userId);
+            if (!user) return;
+            try {
+                const action = user.status === 'active' ? 'disable' : 'enable';
+                const url = `${getApiUrl('platform', 'disableUser').replace('/disable', '')}/${userId}/${action}`;
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers: { ...authHeaders() }
+                });
+                const result = await resp.json();
+                assertApiOk(resp, result, '操作失败');
+                showToast(user.status === 'active' ? '已禁用' : '已启用', 'success');
+                loadUsers();
+            } catch (e) {
+                showToast('❌ 操作失败：' + e.message, 'error');
+            }
+        }
+
+        async function handleSubmit() {
+            const account = document.getElementById('formAccount').value.trim();
+            const password = document.getElementById('formPassword').value;
+            const realname = document.getElementById('formRealname').value.trim();
+            const department = document.getElementById('formDepartment').value || null;
+            const team = document.getElementById('formTeam').value || null;
+            const jobTitle = document.getElementById('formJobTitle').value.trim() || null;
+            const email = document.getElementById('formEmail').value.trim() || null;
+            const phone = document.getElementById('formPhone').value.trim() || null;
+            const status = selectedStatus;
+            const remark = document.getElementById('formRemark').value.trim() || null;
+
+            if (!account) { showToast('请输入账户', 'error'); return; }
+            if (!editingUserId && !password) { showToast('请输入密码', 'error'); return; }
+            if (!realname) { showToast('请输入姓名', 'error'); return; }
+            if (selectedPermissions.size === 0) { showToast('请至少选择一个菜单权限', 'error'); return; }
+
+            const perms = {};
+            selectedPermissions.forEach(p => { perms[p] = true; });
+
+            const data = {
+                username: account,
+                display_name: realname,
+                menu_permissions: perms,
+                email, phone, department, team,
+                job_title: jobTitle,
+                remark, status
+            };
+            if (password) data.password = password;
+
+            try {
+                const url = editingUserId
+                    ? getApiUrl('platform', 'updateUser').replace('/users', '/users/' + editingUserId)
+                    : getApiUrl('platform', 'createUser');
+                const resp = await fetch(url, {
+                    method: editingUserId ? 'PUT' : 'POST',
+                    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                    body: JSON.stringify(data)
+                });
+                const result = await resp.json();
+                assertApiOk(resp, result, '保存失败');
+                showToast(editingUserId ? '用户信息已更新' : '用户已添加', 'success');
+                document.getElementById('userDialog').classList.add('hidden');
+                loadUsers();
+            } catch (e) {
+                showToast('❌ 保存失败：' + e.message, 'error');
+            }
+        }
+
+        let deleteTargetId = null;
+
+        async function deleteUser(userId) {
+            const user = usersData.find(u => u.id === userId);
+            if (!user) return;
+
+            deleteTargetId = userId;
+            document.getElementById('deleteConfirmText').textContent =
+                `确认删除用户「${user.username}」？此操作不可撤销，该用户关联的业务数据将保留。`;
+            document.getElementById('deleteConfirmDialog').classList.remove('hidden');
+        }
+
+        function closeDeleteConfirm() {
+            deleteTargetId = null;
+            document.getElementById('deleteConfirmDialog').classList.add('hidden');
+        }
+
+        async function confirmDelete() {
+            if (!deleteTargetId) return;
+            const userId = deleteTargetId;
+            closeDeleteConfirm();
+
+            try {
+                const url = getApiUrl('platform', 'deleteUser') + '/' + userId;
+                const resp = await fetch(url, {
+                    method: 'DELETE',
+                    headers: authHeaders()
+                });
+                const result = await resp.json();
+                assertApiOk(resp, result, '删除失败');
+                showToast('用户已删除', 'success');
+                document.getElementById('userDialog').classList.add('hidden');
+                loadUsers();
+            } catch (e) {
+                showToast('❌ 删除失败：' + e.message, 'error');
+            }
+        }
+
+        // ========== 事件绑定 ==========
+        function bindEvents() {
+            document.getElementById('addUserBtn').addEventListener('click', openAddUser);
+
+            document.querySelectorAll('[data-close-dialog]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.getElementById('edit_status') && (document.getElementById('edit_status').disabled = false);
+                    document.getElementById('userDialog').classList.add('hidden');
+                });
+            });
+
+            document.getElementById('submitBtn').addEventListener('click', handleSubmit);
+
+            document.getElementById('deleteUserBtn').addEventListener('click', () => {
+                if (editingUserId) deleteUser(editingUserId);
+            });
+
+            document.getElementById('confirmDeleteBtn').addEventListener('click', confirmDelete);
+
+            document.getElementById('userTableBody').addEventListener('click', (e) => {
+                const editBtn = e.target.closest('[data-edit]');
+                const toggleBtn = e.target.closest('[data-toggle]');
+
+                if (editBtn) {
+                    openEdit(parseInt(editBtn.dataset.edit));
+                } else if (toggleBtn) {
+                    toggleUserStatus(parseInt(toggleBtn.dataset.toggle));
+                }
+            });
+
+            document.getElementById('searchInput').addEventListener('input', (e) => {
+                renderTable(e.target.value);
+            });
+
+            document.getElementById('statusRadioGroup').addEventListener('click', (e) => {
+                const option = e.target.closest('.radio-option');
+                if (!option) return;
+                selectedStatus = option.dataset.status;
+                updateStatusRadio();
+            });
+
+            document.getElementById('treeTrigger').addEventListener('click', (e) => {
+                e.stopPropagation();
+                treeOpen = !treeOpen;
+                document.getElementById('treeDropdown').classList.toggle('open', treeOpen);
+                document.getElementById('treeTrigger').classList.toggle('open', treeOpen);
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.tree-select') && treeOpen) {
+                    treeOpen = false;
+                    document.getElementById('treeDropdown').classList.remove('open');
+                    document.getElementById('treeTrigger').classList.remove('open');
+                }
+            });
+
+            document.getElementById('userDialog').addEventListener('click', (e) => {
+                if (e.target === document.getElementById('userDialog')) {
+                    document.getElementById('userDialog').classList.add('hidden');
+                }
+            });
+
+            document.getElementById('formDepartment').addEventListener('change', onDepartmentChange);
+        }
+
+
+        // ========== Tab ==========
+        function initTabs() {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tab = btn.dataset.tab;
+                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+                    btn.classList.add('active');
+                    document.querySelector(`[data-panel="${tab}"]`).classList.add('active');
+                });
+            });
+        }
+
+        // ========== 物料单价 ==========
+        let materialsData = [];
+        let editingMaterialKey = null;
+        let deletingMaterialId = null;
+
+        function materialKey(m) {
+            return `${m.material_name}||${m.model}||${m.unit}`;
+        }
+
+        async function loadMaterials() {
+            const tbody = document.getElementById('materialTableBody');
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">加载中...</td></tr>';
+            try {
+                const resp = await fetch(getApiUrl('quotation', 'materialPrices'), { headers: authHeaders() });
+                const data = await resp.json();
+                assertApiOk(resp, data, '加载失败');
+                materialsData = data.data || [];
+                renderMaterialTable(document.getElementById('materialSearchInput')?.value || '');
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#ef4444;">加载失败：${e.message}</td></tr>`;
+            }
+        }
+
+        function renderMaterialTable(filter = '') {
+            const tbody = document.getElementById('materialTableBody');
+            const countEl = document.getElementById('materialCount');
+            const q = filter.trim().toLowerCase();
+            const filtered = materialsData.filter(m =>
+                !q || (m.material_name || '').toLowerCase().includes(q) || (m.model || '').toLowerCase().includes(q)
+            );
+            countEl.textContent = filtered.length;
+            tbody.innerHTML = '';
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">暂无物料数据</td></tr>';
+                return;
+            }
+            filtered.forEach(m => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><span class="material-name">${m.material_name}</span></td>
+                    <td><span class="material-spec">${m.model}</span></td>
+                    <td>${m.unit}</td>
+                    <td class="material-price">¥${Number(m.purchase_price).toFixed(2)}</td>
+                    <td><div class="action-btns">
+                        <button class="action-btn" data-material-edit="${m.id}">编辑</button>
+                        <button class="action-btn danger" data-material-delete="${m.id}">删除</button>
+                    </div></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function bindMaterialEvents() {
+            document.getElementById('addMaterialBtn').addEventListener('click', () => {
+                editingMaterialKey = null;
+                document.getElementById('materialDialogTitle').textContent = '新增物料';
+                document.getElementById('formMaterialName').readOnly = false;
+                document.getElementById('formMaterialSpec').readOnly = false;
+                document.getElementById('formMaterialUnit').readOnly = false;
+                ['formMaterialName','formMaterialSpec','formMaterialUnit','formMaterialPrice'].forEach(id => document.getElementById(id).value = '');
+                document.getElementById('materialDialog').classList.remove('hidden');
+            });
+            document.querySelectorAll('[data-material-close]').forEach(btn => btn.addEventListener('click', () => document.getElementById('materialDialog').classList.add('hidden')));
+            document.getElementById('materialSearchInput').addEventListener('input', e => renderMaterialTable(e.target.value));
+            document.getElementById('materialSubmitBtn').addEventListener('click', handleMaterialSubmit);
+            document.getElementById('materialTableBody').addEventListener('click', e => {
+                const editBtn = e.target.closest('[data-material-edit]');
+                const delBtn = e.target.closest('[data-material-delete]');
+                if (editBtn) openMaterialEdit(parseInt(editBtn.dataset.materialEdit, 10));
+                if (delBtn) openMaterialDelete(parseInt(delBtn.dataset.materialDelete, 10));
+            });
+            document.querySelectorAll('[data-material-delete-close]').forEach(btn => btn.addEventListener('click', () => {
+                document.getElementById('materialDeleteDialog').classList.add('hidden');
+                deletingMaterialId = null;
+            }));
+            document.getElementById('confirmMaterialDeleteBtn').addEventListener('click', confirmMaterialDelete);
+        }
+
+        function openMaterialEdit(id) {
+            const m = materialsData.find(x => x.id === id);
+            if (!m) return;
+            editingMaterialKey = materialKey(m);
+            document.getElementById('materialDialogTitle').textContent = '编辑物料';
+            document.getElementById('formMaterialName').value = m.material_name;
+            document.getElementById('formMaterialSpec').value = m.model;
+            document.getElementById('formMaterialUnit').value = m.unit;
+            document.getElementById('formMaterialPrice').value = m.purchase_price;
+            document.getElementById('formMaterialName').readOnly = true;
+            document.getElementById('formMaterialSpec').readOnly = true;
+            document.getElementById('formMaterialUnit').readOnly = true;
+            document.getElementById('materialDialog').classList.remove('hidden');
+        }
+
+        function openMaterialDelete(id) {
+            const m = materialsData.find(x => x.id === id);
+            if (!m) return;
+            deletingMaterialId = id;
+            document.getElementById('materialDeleteInfo').textContent = `"${m.material_name} - ${m.model}"`;
+            document.getElementById('materialDeleteDialog').classList.remove('hidden');
+        }
+
+        async function handleMaterialSubmit() {
+            const material_name = document.getElementById('formMaterialName').value.trim();
+            const model = document.getElementById('formMaterialSpec').value.trim();
+            const unit = document.getElementById('formMaterialUnit').value.trim();
+            const purchase_price = parseFloat(document.getElementById('formMaterialPrice').value);
+            if (!material_name || !model || !unit) { showToast('请填写完整物料信息', 'error'); return; }
+            if (isNaN(purchase_price) || purchase_price < 0) { showToast('请输入有效单价', 'error'); return; }
+            const dup = materialsData.find(m => m.material_name === material_name && m.model === model && m.unit === unit && materialKey(m) !== editingMaterialKey);
+            if (dup) { showToast('物料名称+规格+单位已存在', 'error'); return; }
+            try {
+                const resp = await fetch(getApiUrl('quotation', 'materialPrices'), {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                    body: JSON.stringify({ material_name, model, unit, purchase_price })
+                });
+                const result = await resp.json();
+                assertApiOk(resp, result, '保存失败');
+                showToast(editingMaterialKey ? '物料已更新' : '物料已添加', 'success');
+                document.getElementById('materialDialog').classList.add('hidden');
+                loadMaterials();
+            } catch (e) { showToast('保存失败：' + e.message, 'error'); }
+        }
+
+        async function confirmMaterialDelete() {
+            if (!deletingMaterialId) return;
+            try {
+                const url = getApiUrl('quotation', 'deleteMaterialPrice') + '/' + deletingMaterialId;
+                const resp = await fetch(url, { method: 'DELETE', headers: authHeaders() });
+                const result = await resp.json();
+                assertApiOk(resp, result, '删除失败');
+                document.getElementById('materialDeleteDialog').classList.add('hidden');
+                deletingMaterialId = null;
+                showToast('物料已删除', 'success');
+                loadMaterials();
+            } catch (e) { showToast('删除失败：' + e.message, 'error'); }
+        }
+
+        // ========== 产品系列费率 ==========
+        let ratesData = [];
+        let productSeriesCatalog = [];
+        let editingRateCode = null;
+        let deletingRateCode = null;
+
+        const pct = v => (Number(v) * 100);
+        const dec = v => (Number(v) / 100);
+
+        async function loadProductSeriesCatalog() {
+            try {
+                const resp = await fetch(getApiUrl('design', 'getFieldConfig'), { headers: authHeaders() });
+                const data = await resp.json();
+                assertApiOk(resp, data, '加载产品系列失败');
+                productSeriesCatalog = data.product_series || [];
+            } catch (e) {
+                productSeriesCatalog = [];
+                console.warn('产品系列清单加载失败', e);
+            }
+        }
+
+        function seriesDisplayName(item) {
+            return item.name || item.series_name || item.code || '';
+        }
+
+        function setRateDialogMode(mode) {
+            const isEdit = mode === 'edit';
+            document.getElementById('rateSeriesSelectWrap').style.display = isEdit ? 'none' : '';
+            document.getElementById('rateSeriesNameWrap').style.display = isEdit ? '' : 'none';
+        }
+
+        function renderRateSeriesSelect() {
+            const sel = document.getElementById('formRateSeriesCode');
+            if (!sel) return;
+            const configured = new Set(ratesData.map(r => r.series_code));
+            const catalog = productSeriesCatalog.filter(s => s.code);
+            sel.innerHTML = '';
+
+            if (!catalog.length) {
+                sel.innerHTML = '<option value="">未能加载产品系列（请刷新或重新登录）</option>';
+                sel.disabled = true;
+                return;
+            }
+
+            const available = catalog.filter(s => !configured.has(s.code));
+            const done = catalog.filter(s => configured.has(s.code));
+
+            if (!available.length) {
+                sel.disabled = true;
+                sel.innerHTML = '<option value="">config 中系列均已配置费率</option>' +
+                    done.map(s => `<option value="" disabled>${seriesDisplayName(s)} (${s.code}) · 已配置</option>`).join('');
+                return;
+            }
+
+            sel.disabled = false;
+            let html = '<option value="">请选择要新增费率的系列</option>';
+            html += available.map(s => `<option value="${s.code}">${seriesDisplayName(s)} (${s.code})</option>`).join('');
+            if (done.length) {
+                html += '<option value="" disabled>──────── 以下已配置 ────────</option>';
+                html += done.map(s => `<option value="" disabled>${seriesDisplayName(s)} (${s.code}) · 已配置</option>`).join('');
+            }
+            sel.innerHTML = html;
+        }
+
+        async function loadRates() {
+            const tbody = document.getElementById('rateTableBody');
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;">加载中...</td></tr>';
+            try {
+                const resp = await fetch(getApiUrl('quotation', 'productSeries'), { headers: authHeaders() });
+                const data = await resp.json();
+                assertApiOk(resp, data, '加载失败');
+                ratesData = data.data || [];
+                renderRateTable(document.getElementById('rateSearchInput')?.value || '');
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#ef4444;">加载失败：${e.message}</td></tr>`;
+            }
+        }
+
+        function renderRateTable(filter = '') {
+            const tbody = document.getElementById('rateTableBody');
+            const countEl = document.getElementById('rateCount');
+            const q = filter.trim().toLowerCase();
+            const filtered = ratesData.filter(r => !q || (r.series_name || '').toLowerCase().includes(q) || (r.series_code || '').toLowerCase().includes(q));
+            countEl.textContent = filtered.length;
+            tbody.innerHTML = '';
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;">暂无产品系列费率</td></tr>';
+                return;
+            }
+            filtered.forEach(r => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><span class="material-name">${r.series_name}</span></td>
+                    <td class="rate-highlight">${pct(r.waste_rate).toFixed(1)}%</td>
+                    <td class="rate-value">${pct(r.manufacture_rate).toFixed(1)}%</td>
+                    <td class="rate-value">${pct(r.management_rate).toFixed(1)}%</td>
+                    <td class="rate-value">${pct(r.profit_margin).toFixed(1)}%</td>
+                    <td class="rate-value">${pct(r.tax_rate).toFixed(1)}%</td>
+                    <td><div class="action-btns">
+                        <button class="action-btn" data-rate-edit="${r.series_code}">编辑</button>
+                        <button class="action-btn danger" data-rate-delete="${r.series_code}">删除</button>
+                    </div></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function bindRateEvents() {
+            document.getElementById('addRateBtn').addEventListener('click', async () => {
+                editingRateCode = null;
+                document.getElementById('rateDialogTitle').textContent = '新增产品系列费率';
+                setRateDialogMode('add');
+                if (!productSeriesCatalog.length) await loadProductSeriesCatalog();
+                renderRateSeriesSelect();
+                ['formRateSeriesCode','formLossRate','formManufactureRate','formManagementRate','formProfitRate','formTaxRate'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.value = '';
+                });
+                document.getElementById('rateDialog').classList.remove('hidden');
+            });
+            document.querySelectorAll('[data-rate-close]').forEach(btn => btn.addEventListener('click', () => document.getElementById('rateDialog').classList.add('hidden')));
+            document.getElementById('rateSearchInput').addEventListener('input', e => renderRateTable(e.target.value));
+            document.getElementById('rateSubmitBtn').addEventListener('click', handleRateSubmit);
+            document.getElementById('rateTableBody').addEventListener('click', e => {
+                const editBtn = e.target.closest('[data-rate-edit]');
+                const delBtn = e.target.closest('[data-rate-delete]');
+                if (editBtn) openRateEdit(editBtn.dataset.rateEdit);
+                if (delBtn) openRateDelete(delBtn.dataset.rateDelete);
+            });
+            document.querySelectorAll('[data-rate-delete-close]').forEach(btn => btn.addEventListener('click', () => {
+                document.getElementById('rateDeleteDialog').classList.add('hidden');
+                deletingRateCode = null;
+            }));
+            document.getElementById('confirmRateDeleteBtn').addEventListener('click', confirmRateDelete);
+        }
+
+        function openRateEdit(code) {
+            const r = ratesData.find(x => x.series_code === code);
+            if (!r) return;
+            editingRateCode = code;
+            document.getElementById('rateDialogTitle').textContent = '编辑产品系列费率';
+            setRateDialogMode('edit');
+            document.getElementById('formRateSeriesName').value = r.series_name;
+            document.getElementById('formLossRate').value = pct(r.waste_rate).toFixed(1);
+            document.getElementById('formManufactureRate').value = pct(r.manufacture_rate).toFixed(1);
+            document.getElementById('formManagementRate').value = pct(r.management_rate).toFixed(1);
+            document.getElementById('formProfitRate').value = pct(r.profit_margin).toFixed(1);
+            document.getElementById('formTaxRate').value = pct(r.tax_rate).toFixed(1);
+            document.getElementById('rateDialog').classList.remove('hidden');
+        }
+
+        function openRateDelete(code) {
+            const r = ratesData.find(x => x.series_code === code);
+            if (!r) return;
+            deletingRateCode = code;
+            document.getElementById('rateDeleteInfo').textContent = `"${r.series_name}"`;
+            document.getElementById('rateDeleteDialog').classList.remove('hidden');
+        }
+
+        function validateRatePct(v, label) {
+            const n = parseFloat(v);
+            if (isNaN(n) || n < 0 || n > 100) { showToast(`请输入有效的${label}(0-100)`, 'error'); return null; }
+            return n;
+        }
+
+        async function handleRateSubmit() {
+            const loss = validateRatePct(document.getElementById('formLossRate').value, '损耗费率');
+            const mfg = validateRatePct(document.getElementById('formManufactureRate').value, '制造成本费率');
+            const mgmt = validateRatePct(document.getElementById('formManagementRate').value, '管理成本费率');
+            const profit = validateRatePct(document.getElementById('formProfitRate').value, '利润率');
+            const tax = validateRatePct(document.getElementById('formTaxRate').value, '增值税率');
+            if ([loss,mfg,mgmt,profit,tax].some(x => x === null)) return;
+
+            let series_code;
+            let seriesName;
+            if (editingRateCode) {
+                series_code = editingRateCode;
+                const r = ratesData.find(x => x.series_code === series_code);
+                seriesName = r?.series_name || '';
+            } else {
+                series_code = document.getElementById('formRateSeriesCode').value;
+                if (!series_code) { showToast('请选择产品系列', 'error'); return; }
+                if (ratesData.some(r => r.series_code === series_code)) {
+                    showToast('该产品系列已配置费率', 'error');
+                    return;
+                }
+                const item = productSeriesCatalog.find(s => s.code === series_code);
+                seriesName = item ? seriesDisplayName(item) : series_code;
+            }
+
+            const body = {
+                series_name: seriesName,
+                waste_rate: dec(loss),
+                manufacture_rate: dec(mfg),
+                management_rate: dec(mgmt),
+                profit_margin: dec(profit),
+                tax_rate: dec(tax),
+            };
+            try {
+                const url = getApiUrl('quotation', 'seriesRates') + '/' + encodeURIComponent(series_code);
+                const resp = await fetch(url, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                    body: JSON.stringify(body)
+                });
+                const result = await resp.json();
+                assertApiOk(resp, result, '保存失败');
+                showToast(editingRateCode ? '费率已更新' : '产品系列费率已添加', 'success');
+                document.getElementById('rateDialog').classList.add('hidden');
+                loadRates();
+            } catch (e) { showToast('保存失败：' + e.message, 'error'); }
+        }
+
+        async function confirmRateDelete() {
+            if (!deletingRateCode) return;
+            try {
+                const url = getApiUrl('quotation', 'deleteSeriesRate') + '/' + encodeURIComponent(deletingRateCode);
+                const resp = await fetch(url, { method: 'DELETE', headers: authHeaders() });
+                const result = await resp.json();
+                assertApiOk(resp, result, '删除失败');
+                document.getElementById('rateDeleteDialog').classList.add('hidden');
+                deletingRateCode = null;
+                showToast('费率配置已删除', 'success');
+                loadRates();
+            } catch (e) { showToast('删除失败：' + e.message, 'error'); }
+        }
+
+        (async function bootstrap() {
+            await initPermissions();
+            if (!hasMenuPermission('system')) {
+                showToast('⚠️ 您没有系统管理权限', 'error');
+                window.location.href = '/common/index.html';
+                return;
+            }
+            initTabs();
+            renderTree();
+            bindEvents();
+            bindMaterialEvents();
+            bindRateEvents();
+            await loadProductionConfig();
+            loadUsers();
+            loadMaterials();
+            await loadProductSeriesCatalog();
+            loadRates();
+        })();
+
+    </script>
+</body>
+</html>

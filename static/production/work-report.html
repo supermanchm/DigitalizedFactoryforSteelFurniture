@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生产报工 - 行业化数字工厂</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --primary: #1677ff;
+            --primary-dark: #0958d9;
+            --cyan: #08979c;
+            --green: #10b981;
+            --red: #ef4444;
+            --orange: #f59e0b;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --text-muted: #94a3b8;
+            --card: rgba(255, 255, 255, 0.9);
+        }
+
+        body {
+            height: 100vh;
+            color: var(--text-main);
+            font-family: 'Microsoft YaHei', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background:
+                radial-gradient(circle at 8% 12%, rgba(22, 119, 255, 0.12) 0, rgba(22, 119, 255, 0) 30%),
+                radial-gradient(circle at 90% 10%, rgba(8, 151, 156, 0.12) 0, rgba(8, 151, 156, 0) 32%),
+                linear-gradient(135deg, #eef6ff 0%, #ffffff 48%, #effcff 100%);
+            overflow: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(22, 119, 255, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(22, 119, 255, 0.035) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 78%);
+        }
+
+        button, input, select, textarea { font: inherit; }
+        button { cursor: pointer; }
+
+        .page {
+            width: min(1720px, calc(100% - 48px));
+            margin: 0 auto;
+            padding: 16px 0;
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+            overflow: hidden;
+        }
+
+        .topbar {
+            min-height: 68px;
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 0 16px;
+            background: rgba(255, 255, 255, 0.92);
+            border-radius: 18px;
+            backdrop-filter: blur(18px);
+        }
+
+        .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        .logo {
+            width: 38px; height: 38px; border-radius: 12px;
+            box-shadow: 0 10px 24px rgba(22, 119, 255, 0.16);
+            background: #fff; padding: 4px;
+        }
+        .title-line h1 { font-size: 21px; line-height: 1.2; font-weight: 800; color: var(--text-main); white-space: nowrap; }
+        .subtitle { margin-top: 3px; color: var(--text-sub); font-size: 12px; }
+
+        .actions { display: flex; align-items: center; gap: 10px; }
+
+        .btn {
+            height: 36px; display: inline-flex; align-items: center; justify-content: center;
+            gap: 7px; padding: 0 13px; border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            background: rgba(255, 255, 255, 0.72);
+            color: var(--text-main); font-size: 13px; font-weight: 800;
+            transition: all 0.2s ease;
+        }
+        .btn svg {
+            width: 15px; height: 15px; stroke: currentColor; stroke-width: 2;
+            fill: none; stroke-linecap: round; stroke-linejoin: round;
+        }
+        .btn:hover { color: var(--primary-dark); border-color: rgba(22, 119, 255, 0.28); background: #fff; transform: translateY(-1px); }
+        .btn.ghost { color: var(--text-sub); }
+
+        /* Stats row */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            flex: 0 0 auto;
+        }
+
+        .stat-card {
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(226, 232, 240, 0.82);
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.045);
+            backdrop-filter: blur(12px);
+            padding: 20px 24px;
+            text-align: center;
+            transition: all 0.22s ease;
+        }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(15, 23, 42, 0.07); }
+        .stat-value { font-size: 32px; font-weight: 900; margin-bottom: 4px; }
+        .stat-value.blue { color: var(--primary); }
+        .stat-value.green { color: var(--green); }
+        .stat-value.orange { color: var(--orange); }
+        .stat-value.gray { color: var(--text-muted); }
+        .stat-label { font-size: 13px; color: var(--text-sub); font-weight: 600; }
+
+        .main-panel {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            border-radius: 18px;
+            background: #fff;
+            border: 1px solid rgba(226, 232, 240, 0.86);
+            overflow: hidden;
+        }
+
+        .panel-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 16px 18px;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 30;
+            overflow: visible;
+            background: #fff;
+        }
+
+        .filters { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; overflow: visible; }
+
+        .search-input {
+            height: 32px; min-width: 200px; max-width: 320px; flex: 1;
+            padding: 0 12px 0 32px; border-radius: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main); font-size: 13px; outline: none;
+            transition: all 0.2s ease;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6'/%3E%3Cpath d='M16 16l4 4'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: left 10px center;
+        }
+        .search-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.08); background: #fff; }
+
+        .date-range-wrapper {
+            position: relative;
+            width: 240px;
+        }
+
+        .date-range-trigger {
+            position: relative;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 32px 0 34px;
+            border-radius: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            width: 100%;
+        }
+
+        .date-range-trigger:hover {
+            border-color: rgba(22, 119, 255, 0.3);
+        }
+
+        .date-range-trigger:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.08);
+            outline: none;
+        }
+
+        .date-range-trigger .calendar-icon {
+            position: absolute;
+            left: 11px;
+            width: 14px;
+            height: 14px;
+            color: #94a3b8;
+            z-index: 1;
+            flex-shrink: 0;
+        }
+
+        .date-range-trigger .calendar-icon svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            stroke: currentColor;
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .date-range-trigger .arrow-icon {
+            position: absolute;
+            right: 11px;
+            width: 12px;
+            height: 12px;
+            color: #94a3b8;
+        }
+
+        .date-range-trigger .arrow-icon svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            stroke: currentColor;
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .custom-select-wrapper { position: relative; z-index: 1; }
+        .custom-select-wrapper.is-open { z-index: 50; }
+        .custom-select-trigger {
+            height: 32px; padding: 0 32px 0 12px; border-radius: 6px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main); font-size: 13px; cursor: pointer;
+            display: flex; align-items: center; position: relative; transition: all 0.2s ease;
+        }
+        .custom-select-trigger:hover { border-color: rgba(22, 119, 255, 0.3); background: #fff; }
+        .custom-select-trigger .arrow-icon {
+            position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+            display: flex; align-items: center;
+        }
+        .custom-select-trigger .arrow-icon svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; fill: none; }
+        .custom-select-panel {
+            display: none;
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            min-width: 100%;
+            background: #fff;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 6px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+            z-index: 1000;
+            padding: 8px 0;
+            max-height: 240px;
+            overflow-y: auto;
+        }
+        .custom-select-panel.show { display: block; }
+        .custom-select-option {
+            display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+            cursor: pointer; font-size: 13px; color: var(--text-main);
+        }
+        .custom-select-option:hover { background: rgba(22, 119, 255, 0.06); }
+
+        .task-count { color: var(--text-sub); font-size: 13px; font-weight: 700; white-space: nowrap; }
+
+        .content-wrapper {
+            flex: 1;
+            min-height: 0;
+            overflow-x: hidden;
+            overflow-y: auto;
+            background: #fff;
+            position: relative;
+            z-index: 1;
+        }
+
+        .task-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 16px;
+            padding: 18px;
+            align-content: start;
+        }
+
+        .task-card {
+            border-radius: 16px;
+            background: #fff;
+            border: 1px solid rgba(226, 232, 240, 0.82);
+            transition: border-color 0.22s ease, transform 0.22s ease;
+            overflow: hidden;
+            position: relative;
+        }
+        .task-card::before {
+            content: '';
+            position: absolute; top: 0; left: 16px; right: 16px; height: 2px;
+            background: linear-gradient(90deg, var(--primary), var(--cyan), rgba(22, 119, 255, 0));
+        }
+        .task-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(22, 119, 255, 0.28);
+        }
+        .task-card.completed { opacity: 0.75; }
+        .task-card.completed::before {
+            background: linear-gradient(90deg, var(--green), rgba(16, 185, 129, 0), rgba(22, 119, 255, 0));
+        }
+
+        .task-card-body { padding: 16px 18px; }
+        .task-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+        .task-plan-no { font-size: 14px; font-weight: 800; color: var(--primary-dark); }
+        .task-status {
+            display: inline-flex; align-items: center; height: 22px; padding: 0 8px;
+            border-radius: 999px; font-size: 11px; font-weight: 800;
+        }
+        .task-status.pending { background: rgba(245, 158, 11, 0.1); color: #d97706; }
+        .task-status.partial { background: rgba(22, 119, 255, 0.1); color: var(--primary-dark); }
+        .task-status.completed { background: rgba(16, 185, 129, 0.1); color: #059669; }
+
+        .task-info { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+        .task-info-item { display: flex; flex-direction: column; gap: 4px; }
+        .task-info-label { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+        .task-info-value { font-size: 13px; color: var(--text-main); font-weight: 700; }
+
+        .progress-wrapper { margin-bottom: 14px; }
+        .progress-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+        .progress-label { font-size: 12px; color: var(--text-sub); font-weight: 600; }
+        .progress-percent { font-size: 13px; font-weight: 800; color: var(--primary-dark); }
+        .progress-bar { height: 8px; background: rgba(148, 163, 184, 0.12); border-radius: 999px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--cyan)); border-radius: 999px; transition: width 0.3s ease; }
+        .task-card.completed .progress-fill { background: linear-gradient(90deg, var(--green), rgba(16, 185, 129, 0.8)); }
+
+        .task-card-foot { display: flex; justify-content: flex-end; padding-top: 12px; border-top: 1px solid rgba(148, 163, 184, 0.1); }
+        .report-btn {
+            height: 32px; padding: 0 16px; border-radius: 8px; border: none;
+            background: linear-gradient(135deg, var(--primary), var(--cyan));
+            color: #fff; font-size: 13px; font-weight: 800;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+        .report-btn:hover { transform: translateY(-1px); opacity: 0.92; }
+        .report-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        .empty-state {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 80px 20px; color: var(--text-muted);
+        }
+        .empty-state svg { width: 64px; height: 64px; stroke: currentColor; stroke-width: 1.5; fill: none; margin-bottom: 16px; opacity: 0.6; }
+        .empty-state p { font-size: 14px; font-weight: 600; }
+
+        /* Dialog */
+        .dialog-mask {
+            position: fixed; inset: 0; z-index: 100; display: flex;
+            align-items: center; justify-content: center; padding: 24px;
+            background: rgba(15, 23, 42, 0.28); backdrop-filter: blur(8px);
+        }
+        .dialog-mask.hidden { display: none; }
+        .dialog {
+            width: min(560px, calc(100vw - 48px)); max-height: min(800px, calc(100vh - 48px));
+            display: flex; flex-direction: column; overflow: hidden;
+            border-radius: 16px; background: #fff; border: none;
+            box-shadow: 0 20px 60px rgba(15, 23, 42, 0.2);
+        }
+        .dialog-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 18px;
+            padding: 20px 24px; border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+        }
+        .dialog-title { font-size: 18px; font-weight: 900; color: var(--text-main); }
+        .dialog-close {
+            width: 32px; height: 32px; border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.12);
+            background: rgba(248, 250, 252, 0.6);
+            color: var(--text-sub); font-size: 20px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .dialog-close:hover { background: rgba(248, 250, 252, 0.9); color: var(--text-main); }
+        .dialog-body { flex: 1; min-height: 0; overflow: auto; padding: 20px 24px 24px; background: #fafbfc; }
+
+        .task-info-summary {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px;
+            padding: 16px 20px; background: #f0f7ff; border-radius: 12px; margin-bottom: 20px;
+        }
+        .summary-item { display: flex; flex-direction: column; gap: 6px; }
+        .summary-label { font-size: 12px; color: var(--text-sub); font-weight: 600; }
+        .summary-value { font-size: 15px; color: var(--text-main); font-weight: 800; }
+
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+        .form-field { display: flex; flex-direction: column; gap: 10px; }
+        .form-field.full-width { grid-column: 1 / -1; }
+        .form-label { color: var(--text-main); font-size: 14px; font-weight: 700; }
+        .form-label .required { color: var(--red); margin-left: 4px; }
+        .form-input {
+            width: 100%; height: 44px; outline: none; border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.18); background: #fff;
+            color: var(--text-main); padding: 0 14px; font-size: 14px;
+            transition: all 0.2s ease;
+        }
+        .form-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.08); }
+        .form-input::placeholder { color: var(--text-muted); }
+
+        .dialog-foot {
+            display: flex; justify-content: flex-end; gap: 12px;
+            padding: 16px 24px; border-top: 1px solid rgba(148, 163, 184, 0.08); background: #fff;
+        }
+        .btn-dialog {
+            height: 38px; display: inline-flex; align-items: center; justify-content: center;
+            padding: 0 18px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.18);
+            background: #fff; color: var(--text-main); font-size: 14px; font-weight: 700;
+            transition: all 0.2s ease;
+        }
+        .btn-dialog:hover { background: rgba(248, 250, 252, 0.8); }
+        .btn-dialog.primary {
+            border-color: transparent; color: #fff;
+            background: linear-gradient(135deg, var(--primary), var(--cyan));
+            box-shadow: 0 4px 12px rgba(22, 119, 255, 0.15);
+        }
+        .btn-dialog.primary:hover { box-shadow: 0 6px 16px rgba(22, 119, 255, 0.2); transform: translateY(-1px); }
+
+        /* Toast */
+        .toast-container { position: fixed; top: 24px; right: 24px; z-index: 200; display: flex; flex-direction: column; gap: 10px; }
+        .toast {
+            display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+            border-radius: 12px; background: rgba(255, 255, 255, 0.96);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.1);
+            backdrop-filter: blur(14px); font-size: 13px; font-weight: 700;
+            animation: slideIn 0.3s ease;
+        }
+        .toast.success { border-color: rgba(16, 185, 129, 0.24); color: #059669; }
+        .toast.error { border-color: rgba(239, 68, 68, 0.24); color: var(--red); }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
+
+        /* Date range popup（与维保模块一致） */
+        .date-range-popup {
+            display: none;
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            width: 560px;
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+            z-index: 1000;
+            overflow: hidden;
+        }
+
+        .date-range-popup.open {
+            display: block;
+            z-index: 10001;
+        }
+
+        .date-range-popup .calendar-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .date-range-popup .month-nav {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .date-range-popup .month-nav button {
+            width: 24px;
+            height: 24px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        .date-range-popup .month-nav button:hover {
+            background: rgba(22, 119, 255, 0.08);
+            color: var(--primary);
+        }
+
+        .date-range-popup .month-nav button svg {
+            width: 14px;
+            height: 14px;
+            stroke: currentColor;
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .date-range-popup .month-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .date-range-popup .calendar-body {
+            display: flex;
+        }
+
+        .date-range-popup .calendar-month {
+            flex: 1;
+            padding: 12px;
+        }
+
+        .date-range-popup .calendar-month:first-child {
+            border-right: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .date-range-popup .weekday-header {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 2px;
+            margin-bottom: 4px;
+        }
+
+        .date-range-popup .weekday-header span {
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .date-range-popup .days-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 2px;
+        }
+
+        .date-range-popup .day-cell {
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            border-radius: 6px;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.15s ease;
+            color: var(--text-main);
+        }
+
+        .date-range-popup .day-cell:hover {
+            background: rgba(22, 119, 255, 0.08);
+        }
+
+        .date-range-popup .day-cell.other-month {
+            color: var(--text-muted);
+        }
+
+        .date-range-popup .day-cell.today {
+            border: 1px solid var(--primary);
+        }
+
+        .date-range-popup .day-cell.in-range {
+            background: rgba(22, 119, 255, 0.08);
+            border-radius: 0;
+        }
+
+        .date-range-popup .day-cell.start-date,
+        .date-range-popup .day-cell.end-date {
+            background: var(--primary);
+            color: #fff;
+            border-radius: 50%;
+        }
+
+        .date-range-popup .calendar-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            border-top: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .date-range-popup .selected-range-text {
+            font-size: 13px;
+            color: var(--text-sub);
+        }
+
+        .date-range-popup .footer-btns {
+            display: flex;
+            gap: 8px;
+        }
+
+        .date-range-popup .footer-btns button {
+            height: 28px;
+            padding: 0 12px;
+            border-radius: 4px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: #fff;
+            color: var(--text-sub);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .date-range-popup .footer-btns button:hover {
+            color: var(--primary);
+            border-color: rgba(22, 119, 255, 0.28);
+        }
+
+        .date-range-popup .footer-btns button.primary {
+            border-color: transparent;
+            color: #fff;
+            background: var(--primary);
+        }
+
+        .date-range-popup .footer-btns button.primary:hover {
+            background: #0958d9;
+        }
+
+        .hidden { display: none !important; }
+        @media (max-width: 760px) {
+            .page { width: min(100% - 24px, 1720px); }
+            .topbar { align-items: flex-start; flex-direction: column; }
+            .actions { justify-content: flex-start; }
+            .stats-row { grid-template-columns: repeat(2, 1fr); }
+            .panel-toolbar { flex-direction: column; align-items: stretch; }
+            .filters { flex-direction: column; align-items: stretch; }
+            .search-input { width: 100%; }
+            .task-grid { grid-template-columns: 1fr; }
+            .task-info { grid-template-columns: 1fr; }
+            .task-info-summary { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <header class="topbar">
+            <div class="brand">
+                <img src="/common/platform-logo.svg" alt="Logo" class="logo" onerror="this.style.display='none'">
+                <div>
+                    <div class="title-line"><h1>生产报工</h1></div>
+                    <div class="subtitle">车间工序进度登记与报工记录查询</div>
+                </div>
+            </div>
+            <div class="actions">
+                <button class="btn ghost" type="button" onclick="window.location.href='/common/index.html'">
+                    <svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+                    返回门户
+                </button>
+            </div>
+        </header>
+
+        <!-- Stats -->
+        <div class="stats-row">
+            <div class="stat-card"><div class="stat-value blue" id="statTotal">0</div><div class="stat-label">任务总数</div></div>
+            <div class="stat-card"><div class="stat-value orange" id="statPending">0</div><div class="stat-label">待报工</div></div>
+            <div class="stat-card"><div class="stat-value blue" id="statPartial">0</div><div class="stat-label">部分报工</div></div>
+            <div class="stat-card"><div class="stat-value green" id="statCompleted">0</div><div class="stat-label">已完成</div></div>
+        </div>
+
+        <section class="main-panel">
+            <div class="panel-toolbar">
+                <div class="filters">
+                    <input type="text" class="search-input" id="taskSearch" placeholder="搜索订单编号/产品/计划编号...">
+                    <div class="date-range-wrapper" id="workReportDateRange">
+                        <div class="date-range-trigger" id="dateRangeTrigger" tabindex="0">
+                            <span class="calendar-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+                            <span class="range-text" id="dateRangeText">请选择日期范围</span>
+                            <span class="arrow-icon"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
+                        </div>
+                    </div>
+                    <div class="custom-select-wrapper" id="processFilterWrapper" style="width: 140px;">
+                        <div class="custom-select-trigger" id="processFilterTrigger">
+                            <span class="custom-select-text">全部工序</span>
+                            <span class="arrow-icon"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
+                        </div>
+                        <div class="custom-select-panel" id="processFilterPanel"></div>
+                    </div>
+                    <div class="custom-select-wrapper" id="statusFilterWrapper" style="width: 160px;">
+                        <div class="custom-select-trigger" id="statusFilterTrigger">
+                            <span class="custom-select-text">全部状态</span>
+                            <span class="arrow-icon"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
+                        </div>
+                        <div class="custom-select-panel" id="statusFilterPanel"></div>
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 16px;">
+                    <span class="task-count" id="taskCount">共 <span>0</span> 个任务</span>
+                </div>
+            </div>
+
+            <div class="content-wrapper">
+                <div class="task-grid" id="taskGrid"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 报工弹窗 -->
+    <div class="dialog-mask hidden" id="reportDialog">
+        <div class="dialog" role="dialog" aria-modal="true">
+            <div class="dialog-head">
+                <div><div class="dialog-title">报工表单</div></div>
+                <button class="dialog-close" type="button" data-close-dialog>×</button>
+            </div>
+            <div class="dialog-body">
+                <div class="task-info-summary" id="taskSummary"></div>
+                <div class="form-grid">
+                    <div class="form-field full-width">
+                        <label class="form-label">本次报工数量<span class="required">*</span></label>
+                        <input class="form-input" id="completedQty" type="number" min="1" placeholder="请输入本次报工数量">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">合格数量<span class="required">*</span></label>
+                        <input class="form-input" id="qualifiedQty" type="number" min="0" placeholder="请输入合格数量">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">返工数量</label>
+                        <input class="form-input" id="reworkQty" type="number" min="0" placeholder="请输入返工数量">
+                    </div>
+                    <div class="form-field">
+                        <label class="form-label">报废数量</label>
+                        <input class="form-input" id="scrapQty" type="number" min="0" placeholder="请输入报废数量">
+                    </div>
+                </div>
+            </div>
+            <div class="dialog-foot">
+                <button class="btn-dialog" type="button" data-close-dialog>取消</button>
+                <button class="btn-dialog primary" type="button" id="submitReportBtn">提交报工</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="date-range-popup" id="dateRangePopup">
+        <div class="calendar-header">
+            <div class="month-nav">
+                <button type="button" id="prevMonthBtn"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+                <span class="month-title" id="startMonthTitle"></span>
+            </div>
+            <div class="month-nav">
+                <span class="month-title" id="endMonthTitle"></span>
+                <button type="button" id="nextMonthBtn"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+            </div>
+        </div>
+        <div class="calendar-body">
+            <div class="calendar-month" id="startCalendar"></div>
+            <div class="calendar-month" id="endCalendar"></div>
+        </div>
+        <div class="calendar-footer">
+            <span class="selected-range-text" id="selectedRangeText">请选择日期范围</span>
+            <div class="footer-btns">
+                <button type="button" id="clearDateBtn">清空</button>
+                <button type="button" class="primary" id="confirmDateBtn">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="/common/api-config.js"></script>
+    <script src="/common/auth-guard.js"></script>
+    <script src="/assets/js/dialog.js"></script>
+    <script src="/assets/js/app.js"></script>
+    <script>
+        requireLogin();
+
+        let currentTask = null;
+        let allTasks = [];
+        let processList = [];
+        /** 工序下拉完整列表（不随工序筛选缩小） */
+        let allProcessList = [];
+        let processFilterValue = '';
+        let statusFilterValue = '';
+        const now = new Date();
+        function formatLocalYmd(d) {
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        const defaultStartDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+        const defaultEndDate = formatLocalYmd(now);
+
+        let currentStartCalendarDate = new Date();
+        let currentEndCalendarDate = new Date();
+        currentEndCalendarDate.setMonth(currentEndCalendarDate.getMonth() + 1);
+        let startDate = null;
+        let endDate = null;
+        function parseYmd(s) {
+            const t = (s || '').trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return null;
+            const [y, m, d] = t.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        function parseRangeDisplayText(raw) {
+            const t = (raw || '').trim();
+            if (!t || t === '请选择日期范围' || t === '选择日期范围') return { start: defaultStartDate, end: defaultEndDate };
+            const sep = ' - ';
+            const i = t.indexOf(sep);
+            if (i !== -1) {
+                const a = t.slice(0, i).trim();
+                const b = t.slice(i + sep.length).trim();
+                if (/^\d{4}-\d{2}-\d{2}$/.test(a) && /^\d{4}-\d{2}-\d{2}$/.test(b)) return { start: a, end: b };
+            }
+            const m = t.match(/^(\d{4}-\d{2}-\d{2})\s*-\s*(\d{4}-\d{2}-\d{2})$/);
+            if (m) return { start: m[1], end: m[2] };
+            return { start: defaultStartDate, end: defaultEndDate };
+        }
+
+        function readRangeIntoPicker(trigger) {
+            const raw = trigger.querySelector('.range-text')?.textContent?.trim() || '';
+            const { start, end } = parseRangeDisplayText(raw);
+            startDate = parseYmd(start);
+            endDate = parseYmd(end);
+            if (!startDate || !endDate) {
+                startDate = parseYmd(defaultStartDate) || new Date(now.getFullYear(), now.getMonth(), 1);
+                endDate = parseYmd(defaultEndDate) || new Date(now);
+            }
+        }
+
+        function syncDefaultRangeText() {
+            const txt = `${defaultStartDate} - ${defaultEndDate}`;
+            const el = document.getElementById('dateRangeText');
+            if (el) el.textContent = txt;
+            startDate = parseYmd(defaultStartDate);
+            endDate = parseYmd(defaultEndDate);
+        }
+
+        function closeDatePicker() {
+            document.getElementById('dateRangePopup').classList.remove('open');
+            document.body.classList.remove('date-picker-open');
+        }
+
+        function applyDateRangeToTrigger() {
+            if (!startDate) return false;
+            if (!endDate) endDate = new Date(startDate.getTime());
+            const txt = `${formatDate(startDate)} - ${formatDate(endDate)}`;
+            const el = document.getElementById('dateRangeText');
+            if (el) el.textContent = txt;
+            return true;
+        }
+
+        function pickCalendarDay(monthAnchor, day) {
+            const year = monthAnchor.getFullYear();
+            const month = monthAnchor.getMonth();
+            const picked = new Date(year, month, day);
+            if (!startDate || (startDate && endDate)) {
+                startDate = picked;
+                endDate = null;
+            } else {
+                endDate = picked;
+                if (startDate > endDate) [startDate, endDate] = [endDate, startDate];
+            }
+            updateSelectedRangeText();
+            renderCalendars();
+        }
+
+        async function init() {
+            syncDefaultRangeText();
+            renderCalendars();
+            updateSelectedRangeText();
+            bindEvents();
+            await loadTasks();
+        }
+
+        async function loadTasks() {
+            try {
+                const params = new URLSearchParams();
+                if (startDate) params.set('start_date', formatDate(startDate));
+                if (endDate) params.set('end_date', formatDate(endDate));
+                if (processFilterValue) params.set('process_code', processFilterValue);
+
+                const resp = await fetch(getApiUrl('production_report', 'workReportTasks') + '?' + params, {
+                    headers: authHeaders()
+                });
+                const data = await resp.json();
+                assertApiOk(resp, data, '加载失败');
+                allTasks = data.data || [];
+
+                mergeProcessList(allTasks);
+                renderProcessOptions();
+                renderStats();
+                renderTasks();
+            } catch (e) {
+                showToast('❌ 加载失败：' + e.message, 'error');
+            }
+        }
+
+        function mergeProcessList(tasks) {
+            const map = new Map(allProcessList.map(p => [p.code, p.label]));
+            (tasks || []).forEach(t => {
+                const code = t.process_code || t.process_name;
+                const label = t.process_name || t.process_code || code;
+                if (!code || !label) return;
+                map.set(code, label);
+            });
+            allProcessList = [...map.entries()].map(([code, label]) => ({ code, label }));
+            processList = allProcessList;
+        }
+
+        function statusToKey(status) {
+            if (status === '待生产' || status === 'pending') return 'pending';
+            if (status === '生产中' || status === 'partial') return 'partial';
+            return 'completed';
+        }
+
+        function taskMatchesStatusFilter(task) {
+            if (!statusFilterValue) return true;
+            const keys = statusFilterValue.split(',').filter(Boolean);
+            return keys.includes(statusToKey(task.status));
+        }
+
+        function renderStats() {
+            const total = allTasks.length;
+            const pending = allTasks.filter(t => statusToKey(t.status) === 'pending').length;
+            const partial = allTasks.filter(t => statusToKey(t.status) === 'partial').length;
+            const completed = allTasks.filter(t => statusToKey(t.status) === 'completed').length;
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statPending').textContent = pending;
+            document.getElementById('statPartial').textContent = partial;
+            document.getElementById('statCompleted').textContent = completed;
+        }
+
+        function renderProcessOptions() {
+            const panel = document.getElementById('processFilterPanel');
+            panel.innerHTML = `<div class="custom-select-option" data-value="">全部工序</div>`;
+            processList.forEach(({ code, label }) => {
+                panel.innerHTML += `<div class="custom-select-option" data-value="${code}">${label}</div>`;
+            });
+            panel.querySelectorAll('.custom-select-option').forEach(opt => {
+                opt.addEventListener('click', () => {
+                    processFilterValue = opt.dataset.value;
+                    document.querySelector('#processFilterTrigger .custom-select-text').textContent = opt.textContent;
+                    panel.classList.remove('show');
+                    loadTasks();
+                });
+            });
+        }
+
+        function renderStatusOptions() {
+            const panel = document.getElementById('statusFilterPanel');
+            const options = [
+                { value: '', label: '全部状态' },
+                { value: 'pending,partial', label: '待报工/部分报工' },
+                { value: 'pending', label: '待报工' },
+                { value: 'partial', label: '部分报工' },
+                { value: 'completed', label: '已完成' },
+            ];
+            panel.innerHTML = '';
+            options.forEach(o => {
+                panel.innerHTML += `<div class="custom-select-option" data-value="${o.value}">${o.label}</div>`;
+            });
+            panel.querySelectorAll('.custom-select-option').forEach(opt => {
+                opt.addEventListener('click', () => {
+                    statusFilterValue = opt.dataset.value;
+                    document.querySelector('#statusFilterTrigger .custom-select-text').textContent = opt.textContent;
+                    panel.classList.remove('show');
+                    renderTasks();
+                });
+            });
+        }
+
+        function getFilteredTasks() {
+            const search = document.getElementById('taskSearch').value.toLowerCase();
+
+            return allTasks.filter(t => {
+                if (search && !t.plan_no.toLowerCase().includes(search) && !t.product_name.toLowerCase().includes(search) && !t.order_no.toLowerCase().includes(search)) return false;
+                if (!taskMatchesStatusFilter(t)) return false;
+                return true;
+            });
+        }
+
+        function renderTasks() {
+            const grid = document.getElementById('taskGrid');
+            const countEl = document.getElementById('taskCount');
+            const filtered = getFilteredTasks();
+            countEl.innerHTML = `共 <span>${filtered.length}</span> 个任务`;
+            grid.innerHTML = '';
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><p>暂无生产任务</p></div>`;
+                return;
+            }
+
+            filtered.forEach(task => {
+                const planQty = task.plan_qty || 0;
+                const reportedQty = task.reported_qty || task.completed_qty || 0;
+                const progress = planQty > 0 ? Math.round((reportedQty / planQty) * 100) : 0;
+                const statusKey = statusToKey(task.status);
+                const statusText = statusKey === 'pending' ? '待报工' : (statusKey === 'partial' ? '部分报工' : '已完成');
+
+                const card = document.createElement('div');
+                card.className = `task-card ${statusKey === 'completed' ? 'completed' : ''}`;
+                card.innerHTML = `
+                    <div class="task-card-body">
+                        <div class="task-header">
+                            <span class="task-plan-no">${task.plan_no || '-'}</span>
+                            <span class="task-status ${statusKey}">${statusText}</span>
+                        </div>
+                        <div class="task-info">
+                            <div class="task-info-item"><span class="task-info-label">产品</span><span class="task-info-value">${task.product_name || '-'}</span></div>
+                            <div class="task-info-item"><span class="task-info-label">工序</span><span class="task-info-value">${task.process_name || task.process_code || '-'}</span></div>
+                            <div class="task-info-item"><span class="task-info-label">计划数量</span><span class="task-info-value">${planQty} 个</span></div>
+                            <div class="task-info-item"><span class="task-info-label">已报工数量</span><span class="task-info-value">${reportedQty} 个</span></div>
+                        </div>
+                        <div class="progress-wrapper">
+                            <div class="progress-header"><span class="progress-label">进度</span><span class="progress-percent">${progress}%</span></div>
+                            <div class="progress-bar"><div class="progress-fill" style="width: ${progress}%"></div></div>
+                        </div>
+                        <div class="task-card-foot">
+                            ${statusKey !== 'completed' ? `<button class="report-btn" data-task-id="${task.id}">报工</button>` : ''}
+                        </div>
+                    </div>
+                `;
+
+                const reportBtn = card.querySelector('.report-btn');
+                if (reportBtn) {
+                    reportBtn.addEventListener('click', () => openReportDialog(task));
+                }
+                grid.appendChild(card);
+            });
+        }
+
+        function openReportDialog(task) {
+            currentTask = task;
+            const planQty = task.plan_qty || 0;
+            const reportedQty = task.reported_qty || task.completed_qty || 0;
+            const remaining = Math.max(planQty - reportedQty, 0);
+
+            document.getElementById('taskSummary').innerHTML = `
+                <div class="summary-item"><span class="summary-label">生产任务</span><span class="summary-value">${task.plan_no || '-'}</span></div>
+                <div class="summary-item"><span class="summary-label">产品</span><span class="summary-value">${task.product_name || '-'}</span></div>
+                <div class="summary-item"><span class="summary-label">工序</span><span class="summary-value">${task.process_name || task.process_code || '-'}</span></div>
+                <div class="summary-item"><span class="summary-label">计划数量</span><span class="summary-value">${planQty} 个</span></div>
+                <div class="summary-item"><span class="summary-label">已报工数量</span><span class="summary-value">${reportedQty} 个</span></div>
+                <div class="summary-item"><span class="summary-label">剩余数量</span><span class="summary-value">${remaining} 个</span></div>
+            `;
+
+            document.getElementById('completedQty').value = '';
+            document.getElementById('qualifiedQty').value = '';
+            document.getElementById('reworkQty').value = '';
+            document.getElementById('scrapQty').value = '';
+            document.getElementById('reportDialog').classList.remove('hidden');
+        }
+
+        async function submitReport() {
+            const completed = parseInt(document.getElementById('completedQty').value) || 0;
+            const qualified = parseInt(document.getElementById('qualifiedQty').value) || 0;
+            const rework = parseInt(document.getElementById('reworkQty').value) || 0;
+            const scrap = parseInt(document.getElementById('scrapQty').value) || 0;
+
+            if (!completed || completed <= 0) { showToast('请输入本次报工数量', 'error'); return; }
+            if (qualified > completed) { showToast('合格数量不能大于完工数量', 'error'); return; }
+            if (qualified + rework + scrap !== completed) { showToast('合格数量 + 返工数量 + 报废数量 = 本次完工数量', 'error'); return; }
+
+            try {
+                const resp = await fetch(getApiUrl('production_report', 'submitReport'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+                    body: JSON.stringify({
+                        task_id: currentTask.id,
+                        completed_qty: completed,
+                        qualified_qty: qualified,
+                        rework_qty: rework,
+                        scrap_qty: scrap,
+                    })
+                });
+                const data = await resp.json();
+                assertApiOk(resp, data, '提交失败');
+                showToast('报工成功', 'success');
+                document.getElementById('reportDialog').classList.add('hidden');
+                loadTasks();
+            } catch (e) {
+                showToast('❌ 提交失败：' + e.message, 'error');
+            }
+        }
+
+        function bindEvents() {
+            document.querySelectorAll('[data-close-dialog]').forEach(btn => {
+                btn.addEventListener('click', () => document.getElementById('reportDialog').classList.add('hidden'));
+            });
+            document.getElementById('reportDialog').addEventListener('click', (e) => {
+                if (e.target === document.getElementById('reportDialog')) document.getElementById('reportDialog').classList.add('hidden');
+            });
+            document.getElementById('submitReportBtn').addEventListener('click', submitReport);
+            document.getElementById('taskSearch').addEventListener('input', renderTasks);
+
+            // Custom selects
+            renderStatusOptions();
+            const processTrigger = document.getElementById('processFilterTrigger');
+            const processPanel = document.getElementById('processFilterPanel');
+            const processWrapper = document.getElementById('processFilterWrapper');
+            const statusTrigger = document.getElementById('statusFilterTrigger');
+            const statusPanel = document.getElementById('statusFilterPanel');
+            const statusWrapper = document.getElementById('statusFilterWrapper');
+
+            processTrigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeDatePicker();
+                statusPanel.classList.remove('show');
+                statusWrapper.classList.remove('is-open');
+                const willOpen = !processPanel.classList.contains('show');
+                processPanel.classList.toggle('show');
+                processWrapper.classList.toggle('is-open', willOpen);
+            });
+
+            statusTrigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                closeDatePicker();
+                processPanel.classList.remove('show');
+                processWrapper.classList.remove('is-open');
+                const willOpen = !statusPanel.classList.contains('show');
+                statusPanel.classList.toggle('show');
+                statusWrapper.classList.toggle('is-open', willOpen);
+            });
+
+            // Date range（与维保模块一致）
+            const dateTrigger = document.getElementById('dateRangeTrigger');
+            dateTrigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const popup = document.getElementById('dateRangePopup');
+                const isOpen = popup.classList.contains('open');
+                closeAllPanels();
+                if (!isOpen) {
+                    readRangeIntoPicker(dateTrigger);
+                    updateSelectedRangeText();
+                    renderCalendars();
+                    const rect = dateTrigger.getBoundingClientRect();
+                    popup.style.position = 'fixed';
+                    popup.style.top = `${rect.bottom + 8}px`;
+                    popup.style.left = `${Math.min(rect.left, window.innerWidth - 576)}px`;
+                    popup.classList.add('open');
+                    document.body.classList.add('date-picker-open');
+                }
+            });
+            dateTrigger.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    dateTrigger.click();
+                }
+            });
+
+            document.getElementById('prevMonthBtn').addEventListener('click', () => {
+                currentStartCalendarDate.setMonth(currentStartCalendarDate.getMonth() - 1);
+                currentEndCalendarDate.setMonth(currentEndCalendarDate.getMonth() - 1);
+                renderCalendars();
+            });
+            document.getElementById('nextMonthBtn').addEventListener('click', () => {
+                currentStartCalendarDate.setMonth(currentStartCalendarDate.getMonth() + 1);
+                currentEndCalendarDate.setMonth(currentEndCalendarDate.getMonth() + 1);
+                renderCalendars();
+            });
+            const datePopup = document.getElementById('dateRangePopup');
+            datePopup.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const cell = e.target.closest('.day-cell');
+                if (!cell || cell.classList.contains('other-month')) return;
+                const day = Number(cell.textContent);
+                if (!Number.isFinite(day) || day < 1) return;
+                const monthEl = cell.closest('.calendar-month');
+                if (!monthEl) return;
+                const anchor = monthEl.id === 'startCalendar' ? currentStartCalendarDate : currentEndCalendarDate;
+                pickCalendarDay(anchor, day);
+            });
+
+            document.getElementById('confirmDateBtn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (!startDate) {
+                    showToast('请选择开始日期', 'error');
+                    return;
+                }
+                applyDateRangeToTrigger();
+                closeDatePicker();
+                loadTasks();
+            });
+            document.getElementById('clearDateBtn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                syncDefaultRangeText();
+                updateSelectedRangeText();
+                renderCalendars();
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.date-range-wrapper') && !e.target.closest('.date-range-popup') && document.body.classList.contains('date-picker-open')) {
+                    closeDatePicker();
+                }
+                if (!e.target.closest('#processFilterWrapper')) {
+                    processPanel.classList.remove('show');
+                    processWrapper.classList.remove('is-open');
+                }
+                if (!e.target.closest('#statusFilterWrapper')) {
+                    statusPanel.classList.remove('show');
+                    statusWrapper.classList.remove('is-open');
+                }
+            });
+        }
+
+        function closeAllPanels() {
+            closeDatePicker();
+            document.getElementById('processFilterPanel').classList.remove('show');
+            document.getElementById('statusFilterPanel').classList.remove('show');
+            document.getElementById('processFilterWrapper')?.classList.remove('is-open');
+            document.getElementById('statusFilterWrapper')?.classList.remove('is-open');
+        }
+
+        function updateSelectedRangeText() {
+            const el = document.getElementById('selectedRangeText');
+            if (startDate && endDate) el.textContent = `${formatDate(startDate)} - ${formatDate(endDate)}`;
+            else if (startDate) el.textContent = `已选择开始日期: ${formatDate(startDate)}`;
+            else el.textContent = '请选择日期范围';
+        }
+
+        function renderCalendars() {
+            renderCalendar('startCalendar', currentStartCalendarDate);
+            renderCalendar('endCalendar', currentEndCalendarDate);
+            document.getElementById('startMonthTitle').textContent = `${currentStartCalendarDate.getFullYear()} 年 ${currentStartCalendarDate.getMonth() + 1} 月`;
+            document.getElementById('endMonthTitle').textContent = `${currentEndCalendarDate.getFullYear()} 年 ${currentEndCalendarDate.getMonth() + 1} 月`;
+        }
+
+        function renderCalendar(containerId, date) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            const year = date.getFullYear(), month = date.getMonth();
+            const firstDay = new Date(year, month, 1), lastDay = new Date(year, month + 1, 0);
+            const startDay = firstDay.getDay(), daysInMonth = lastDay.getDate();
+            const today = new Date();
+            const isTodayMonth = today.getFullYear() === year && today.getMonth() === month;
+
+            const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+            const wh = document.createElement('div'); wh.className = 'weekday-header';
+            weekdays.forEach(d => { const s = document.createElement('span'); s.textContent = d; wh.appendChild(s); });
+            container.appendChild(wh);
+
+            const grid = document.createElement('div'); grid.className = 'days-grid';
+            for (let i = 0; i < startDay; i++) { const e = document.createElement('div'); e.className = 'day-cell other-month'; grid.appendChild(e); }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const cell = document.createElement('div'); cell.className = 'day-cell'; cell.textContent = day;
+                const currentDate = new Date(year, month, day);
+                if (isTodayMonth && day === today.getDate()) cell.classList.add('today');
+                if (startDate && formatDate(currentDate) === formatDate(startDate)) cell.classList.add('start-date');
+                if (endDate && formatDate(currentDate) === formatDate(endDate)) cell.classList.add('end-date');
+                if (startDate && endDate && currentDate >= startDate && currentDate <= endDate) cell.classList.add('in-range');
+
+                grid.appendChild(cell);
+            }
+            container.appendChild(grid);
+        }
+
+        function formatDate(d) {
+            if (!d) return '';
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        init();
+    </script>
+</body>
+</html>

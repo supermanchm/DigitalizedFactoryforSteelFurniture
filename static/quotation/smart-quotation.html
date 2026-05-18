@@ -1,0 +1,2221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能报价 - 行业化数字工厂</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #1677ff;
+            --primary-dark: #0958d9;
+            --cyan: #08979c;
+            --green: #10b981;
+            --orange: #f59e0b;
+            --red: #ef4444;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --text-muted: #94a3b8;
+            --line: rgba(148, 163, 184, 0.22);
+            --card: rgba(255, 255, 255, 0.9);
+        }
+
+        body {
+            min-height: 100vh;
+            color: var(--text-main);
+            font-family: 'Microsoft YaHei', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background:
+                radial-gradient(circle at 8% 12%, rgba(22, 119, 255, 0.12) 0, rgba(22, 119, 255, 0) 30%),
+                radial-gradient(circle at 90% 10%, rgba(8, 151, 156, 0.12) 0, rgba(8, 151, 156, 0) 32%),
+                linear-gradient(135deg, #eef6ff 0%, #ffffff 48%, #effcff 100%);
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(22, 119, 255, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(22, 119, 255, 0.035) 1px, transparent 1px);
+            background-size: 42px 42px;
+            mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 78%);
+        }
+
+        button, textarea, input, select {
+            font: inherit;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        .page {
+            width: min(1720px, calc(100% - 48px));
+            margin: 0 auto;
+            padding: 16px 0 40px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .topbar {
+            min-height: 68px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 12px 16px;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(255, 255, 255, 0.94);
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+            backdrop-filter: blur(18px);
+            margin-bottom: 16px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .logo {
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            box-shadow: 0 10px 24px rgba(22, 119, 255, 0.16);
+        }
+
+        .title-line h1 {
+            font-size: 21px;
+            line-height: 1.2;
+            font-weight: 800;
+            color: var(--text-main);
+            white-space: nowrap;
+        }
+
+        .subtitle {
+            margin-top: 3px;
+            color: var(--text-sub);
+            font-size: 12px;
+        }
+
+        .actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .btn {
+            height: 36px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 0 13px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            background: rgba(255, 255, 255, 0.72);
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 800;
+            transition: all 0.2s ease;
+        }
+
+        .btn svg {
+            width: 15px;
+            height: 15px;
+            stroke: currentColor;
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .btn:hover {
+            color: var(--primary-dark);
+            border-color: rgba(22, 119, 255, 0.28);
+            background: #fff;
+            transform: translateY(-1px);
+        }
+
+        .btn.primary {
+            border-color: transparent;
+            color: #fff;
+            background: linear-gradient(135deg, var(--primary), var(--cyan));
+            box-shadow: 0 12px 26px rgba(22, 119, 255, 0.18);
+        }
+
+        .btn.ghost {
+            color: var(--text-sub);
+        }
+
+        .btn.dark {
+            border-color: transparent;
+            color: #fff;
+            background: linear-gradient(135deg, var(--primary), var(--cyan));
+        }
+
+        .filter-bar {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 20px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(226, 232, 240, 0.86);
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.045);
+            backdrop-filter: blur(12px);
+            margin-bottom: 16px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .filter-label {
+            font-size: 13px;
+            color: var(--text-sub);
+            font-weight: 800;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .filter-label svg {
+            width: 14px;
+            height: 14px;
+            stroke: var(--primary-dark);
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .custom-select {
+            position: relative;
+            width: 260px;
+            z-index: 100;
+        }
+
+        .custom-select.open {
+            z-index: 10000;
+        }
+
+        .custom-select-trigger {
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 0 12px;
+            border-radius: 9px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .custom-select-trigger:hover {
+            border-color: rgba(22, 119, 255, 0.3);
+        }
+
+        .custom-select-trigger.open {
+            border-color: rgba(22, 119, 255, 0.42);
+            box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.08);
+            border-bottom-left-radius: 0;
+            border-bottom-right-radius: 0;
+        }
+
+        .custom-select-trigger .placeholder {
+            color: var(--text-muted);
+        }
+
+        .custom-select-trigger .arrow {
+            width: 16px;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .custom-select-trigger.open .arrow {
+            transform: rotate(180deg);
+        }
+
+        .custom-select-trigger .arrow svg {
+            width: 14px;
+            height: 14px;
+            stroke: var(--text-muted);
+            stroke-width: 2;
+            fill: none;
+        }
+
+        .custom-select-panel {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            z-index: 9999;
+            background: #fff;
+            border: 1px solid rgba(22, 119, 255, 0.3);
+            border-top: 0;
+            border-radius: 0 0 12px 12px;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+            display: none;
+            overflow: hidden;
+        }
+
+        .custom-select-panel.open {
+            display: block;
+        }
+
+        .custom-select-search {
+            padding: 10px 12px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .custom-select-search input {
+            width: 100%;
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            background: rgba(248, 250, 252, 0.8);
+            color: var(--text-main);
+            font-size: 12px;
+            outline: none;
+        }
+
+        .custom-select-search input:focus {
+            border-color: rgba(22, 119, 255, 0.4);
+            background: #fff;
+        }
+
+        .custom-select-list {
+            max-height: 220px;
+            overflow-y: auto;
+            padding: 6px 0;
+        }
+
+        .custom-select-item {
+            padding: 9px 14px;
+            font-size: 13px;
+            color: var(--text-sub);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .custom-select-item:hover {
+            background: rgba(22, 119, 255, 0.06);
+            color: var(--text-main);
+        }
+
+        .custom-select-item.selected {
+            background: rgba(22, 119, 255, 0.1);
+            color: var(--primary-dark);
+            font-weight: 800;
+        }
+
+        .custom-select-item .item-secondary {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .custom-select-empty {
+            padding: 16px;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 12px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Toast styles */
+        .toast-container {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            box-shadow: 0 12px 32px rgba(15, 23, 42, 0.1);
+            backdrop-filter: blur(14px);
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-main);
+            animation: slideIn 0.3s ease;
+        }
+
+        .toast.success {
+            border-color: rgba(16, 185, 129, 0.24);
+            color: #059669;
+        }
+
+        .toast.error {
+            border-color: rgba(239, 68, 68, 0.24);
+            color: var(--red);
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(24px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            gap: 16px;
+            align-items: start;
+        }
+
+        .main-area {
+            display: grid;
+            gap: 16px;
+        }
+
+        .bom-section {
+            border-radius: 16px;
+            background: var(--card);
+            border: 1px solid rgba(226, 232, 240, 0.86);
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.055);
+            backdrop-filter: blur(14px);
+            overflow: hidden;
+        }
+
+        .section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 18px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .section-title .icon-bar {
+            width: 3px;
+            height: 14px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, var(--primary), var(--cyan));
+        }
+
+        .cost-lock-warning {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(22, 119, 255, 0.06), rgba(8, 151, 156, 0.04));
+            border: 1px solid rgba(22, 119, 255, 0.16);
+            margin-bottom: 16px;
+        }
+
+        .cost-lock-warning svg {
+            width: 32px;
+            height: 32px;
+            stroke: var(--primary);
+            stroke-width: 1.8;
+            fill: none;
+            flex-shrink: 0;
+        }
+
+        .warning-title {
+            font-size: 13px;
+            font-weight: 900;
+            color: var(--text-main);
+            margin-bottom: 3px;
+        }
+
+        .warning-desc {
+            font-size: 11px;
+            color: var(--text-sub);
+            line-height: 1.5;
+        }
+
+        .status-tag {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .status-tag.locked {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(5, 150, 105, 0.08));
+            color: #059669;
+            border: 1px solid rgba(16, 185, 129, 0.24);
+        }
+
+        .cost-lock-note {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            margin-top: 16px;
+        }
+
+        .cost-lock-note .note-icon {
+            flex-shrink: 0;
+            width: 24px;
+            height: 24px;
+            color: var(--primary);
+        }
+
+        .cost-lock-note .note-icon svg {
+            width: 100%;
+            height: 100%;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            fill: none;
+        }
+
+        .cost-lock-note .note-content {
+            font-size: 12px;
+            color: var(--text-sub);
+            line-height: 1.7;
+        }
+
+        .cost-lock-note .note-content strong {
+            color: var(--text-main);
+            font-weight: 800;
+        }
+
+        .bom-table-wrap {
+            overflow: auto;
+            max-height: 360px;
+            position: relative;
+        }
+
+        .bom-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .bom-table th,
+        .bom-table td {
+            padding: 11px 16px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            text-align: left;
+            vertical-align: middle;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .bom-table th {
+            background: #f1f5f9;
+            font-weight: 800;
+            font-size: 12px;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            color: var(--text-main);
+        }
+
+        .bom-table td {
+            color: var(--text-sub);
+        }
+
+        .bom-table tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .bom-table tbody tr:hover td {
+            background: rgba(22, 119, 255, 0.03);
+        }
+
+        .bom-table tfoot td {
+            background: #f1f5f9;
+            font-weight: 900;
+            color: var(--text-main);
+            border-bottom: 0;
+            position: sticky;
+            bottom: 0;
+            z-index: 10;
+        }
+
+        .bom-table tfoot td:first-child {
+            text-align: left;
+            padding-left: 16px;
+        }
+
+        .bom-table .text-right {
+            text-align: right;
+        }
+
+        .bom-table .text-center {
+            text-align: center;
+        }
+
+        .material-name {
+            color: var(--text-main);
+            font-weight: 700;
+        }
+
+        .material-spec {
+            font-size: 12px;
+            color: var(--text-sub);
+        }
+
+        .price {
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .subtotal {
+            font-weight: 800;
+            color: var(--primary-dark);
+        }
+
+        .rate-section {
+            border-radius: 16px;
+            background: var(--card);
+            border: 1px solid rgba(226, 232, 240, 0.86);
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.055);
+            backdrop-filter: blur(14px);
+            overflow: hidden;
+        }
+
+        .rate-list {
+            padding: 18px;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .rate-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(248, 250, 252, 0.6);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .rate-item-label {
+            font-size: 13px;
+            color: var(--text-sub);
+            font-weight: 700;
+        }
+
+        .rate-value {
+            font-size: 16px;
+            font-weight: 900;
+            color: var(--primary-dark);
+        }
+
+        .rate-note {
+            padding: 10px 18px 14px;
+            font-size: 11px;
+            color: var(--text-muted);
+            text-align: center;
+            border-top: 1px solid rgba(148, 163, 184, 0.1);
+        }
+
+        .upload-zone {
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            padding: 28px;
+            border-radius: 16px;
+            border: 2px dashed rgba(148, 163, 184, 0.28);
+            background: rgba(255, 255, 255, 0.72);
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+
+        .upload-zone:hover {
+            border-color: rgba(22, 119, 255, 0.42);
+            background: rgba(22, 119, 255, 0.04);
+        }
+
+        .upload-zone.drag-over {
+            border-color: var(--primary);
+            background: rgba(22, 119, 255, 0.08);
+        }
+
+        .upload-icon {
+            width: 58px;
+            height: 58px;
+            display: grid;
+            place-items: center;
+            border-radius: 18px;
+            color: var(--primary-dark);
+            background:
+                radial-gradient(circle at 70% 22%, rgba(8, 151, 156, 0.16), transparent 36%),
+                linear-gradient(135deg, rgba(22, 119, 255, 0.12), rgba(255, 255, 255, 0.88));
+            border: 1px solid rgba(22, 119, 255, 0.12);
+        }
+
+        .upload-icon svg {
+            width: 28px;
+            height: 28px;
+            stroke: currentColor;
+            stroke-width: 1.8;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .upload-title {
+            color: var(--text-main);
+            font-size: 16px;
+            font-weight: 900;
+        }
+
+        .upload-desc {
+            color: var(--text-sub);
+            font-size: 13px;
+            line-height: 1.7;
+            text-align: center;
+        }
+
+        .upload-formats {
+            display: flex;
+            gap: 8px;
+        }
+
+        .format-tag {
+            padding: 4px 10px;
+            border-radius: 8px;
+            background: rgba(22, 119, 255, 0.07);
+            color: var(--primary-dark);
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .upload-file-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        .upload-file-info.hidden {
+            display: none;
+        }
+
+        .file-icon {
+            width: 36px;
+            height: 36px;
+            display: grid;
+            place-items: center;
+            border-radius: 10px;
+            background: linear-gradient(135deg, rgba(22, 119, 255, 0.1), rgba(8, 151, 156, 0.06));
+            color: var(--primary-dark);
+            font-size: 11px;
+            font-weight: 900;
+        }
+
+        .file-details {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .file-name {
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 900;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .file-size {
+            color: var(--text-muted);
+            font-size: 11px;
+        }
+
+        .file-remove {
+            width: 26px;
+            height: 26px;
+            display: grid;
+            place-items: center;
+            border-radius: 8px;
+            border: 0;
+            background: rgba(239, 68, 68, 0.08);
+            color: var(--red);
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .upload-action-bar {
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .upload-action-bar.hidden {
+            display: none;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 300px;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .empty-icon {
+            width: 72px;
+            height: 72px;
+            display: grid;
+            place-items: center;
+            border-radius: 22px;
+            color: var(--primary-dark);
+            background:
+                radial-gradient(circle at 70% 22%, rgba(8, 151, 156, 0.16), transparent 36%),
+                linear-gradient(135deg, rgba(22, 119, 255, 0.12), rgba(255, 255, 255, 0.88));
+            border: 1px solid rgba(22, 119, 255, 0.12);
+            margin-bottom: 18px;
+        }
+
+        .empty-icon svg {
+            width: 36px;
+            height: 36px;
+            stroke: currentColor;
+            stroke-width: 1.5;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .empty-title {
+            font-size: 18px;
+            font-weight: 900;
+            color: var(--text-main);
+            margin-bottom: 8px;
+        }
+
+        .empty-desc {
+            font-size: 13px;
+            color: var(--text-sub);
+            line-height: 1.7;
+            max-width: 380px;
+        }
+
+        .upload-dialog-mask {
+            position: fixed;
+            inset: 0;
+            z-index: 900;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            background: rgba(15, 23, 42, 0.36);
+            backdrop-filter: blur(10px);
+        }
+
+        .upload-dialog-mask.hidden {
+            display: none;
+        }
+
+        .upload-dialog {
+            width: min(600px, 100%);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid rgba(226, 232, 240, 0.92);
+            box-shadow: 0 28px 70px rgba(15, 23, 42, 0.24);
+        }
+
+        .upload-dialog-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 16px 18px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        .upload-dialog-title {
+            color: var(--text-main);
+            font-size: 17px;
+            font-weight: 900;
+        }
+
+        .upload-close {
+            width: 32px;
+            height: 32px;
+            border: 0;
+            border-radius: 10px;
+            color: var(--text-sub);
+            background: rgba(248, 250, 252, 0.9);
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        .upload-dialog-body {
+            padding: 18px;
+        }
+
+        .summary-card {
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid rgba(226, 232, 240, 0.86);
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.055);
+            backdrop-filter: blur(14px);
+            overflow: hidden;
+            position: sticky;
+            top: 16px;
+        }
+
+        .summary-head {
+            padding: 14px 18px 12px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .summary-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .summary-title svg {
+            width: 17px;
+            height: 17px;
+            stroke: var(--primary);
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .summary-body {
+            padding: 14px 18px 20px;
+        }
+
+        .summary-item {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+        }
+
+        .summary-item:last-child {
+            border-bottom: 0;
+        }
+
+        .summary-label {
+            font-size: 13px;
+            color: var(--text-sub);
+            font-weight: 700;
+        }
+
+        .summary-value {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .summary-value.highlight {
+            font-size: 18px;
+            color: var(--primary-dark);
+        }
+
+        .summary-value.total {
+            font-size: 20px;
+            color: var(--primary);
+            font-weight: 900;
+        }
+
+        .summary-divider {
+            height: 1px;
+            background: rgba(148, 163, 184, 0.1);
+            margin: 4px 0;
+        }
+
+        .batch-section {
+            padding: 14px 18px;
+            border-top: 1px solid rgba(148, 163, 184, 0.12);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .batch-label {
+            font-size: 13px;
+            color: var(--text-sub);
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .batch-input {
+            width: 80px;
+            height: 34px;
+            outline: none;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(248, 250, 252, 0.8);
+            color: var(--text-main);
+            padding: 0 10px;
+            font-size: 14px;
+            font-weight: 900;
+            text-align: center;
+        }
+
+        .batch-input:focus {
+            border-color: rgba(22, 119, 255, 0.4);
+            background: #fff;
+        }
+
+        .batch-unit {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .summary-actions {
+            padding: 14px 18px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            border-top: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .summary-actions .btn {
+            height: 38px;
+            border-radius: 10px;
+            font-size: 12px;
+        }
+
+        .summary-actions .btn.outline {
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.8);
+            color: var(--text-main);
+        }
+
+        .summary-actions .btn.outline:hover {
+            background: #fff;
+            border-color: rgba(22, 119, 255, 0.3);
+            color: var(--primary-dark);
+        }
+
+        .summary-actions .btn.outline:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            position: relative;
+        }
+
+        .summary-actions .btn.outline:disabled::after {
+            content: '请先保存报价';
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 6px 10px;
+            background: rgba(15, 23, 42, 0.9);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+            border-radius: 6px;
+            white-space: nowrap;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.2s ease;
+            margin-bottom: 8px;
+            z-index: 100;
+        }
+
+        .summary-actions .btn.outline:disabled:hover::after {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .summary-actions .btn.outline:disabled:hover {
+            background: rgba(255, 255, 255, 0.8);
+            border-color: rgba(148, 163, 184, 0.22);
+            color: var(--text-sub);
+        }
+
+        .summary-actions .btn.full {
+            grid-column: 1 / -1;
+            background: linear-gradient(135deg, var(--primary), var(--cyan));
+            color: #fff;
+            border: none;
+            font-size: 14px;
+            font-weight: 900;
+        }
+
+        .summary-actions .btn.full:hover {
+            background: linear-gradient(135deg, var(--cyan), var(--primary));
+            box-shadow: 0 8px 20px rgba(22, 119, 255, 0.2);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 1200px) {
+            .workspace {
+                grid-template-columns: 1fr;
+            }
+
+            .summary-card {
+                position: static;
+            }
+
+            .rate-list {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 760px) {
+            .page {
+                width: min(100% - 24px, 1720px);
+            }
+
+            .topbar {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .actions {
+                justify-content: flex-start;
+            }
+
+            .filter-bar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .filter-group {
+                width: 100%;
+            }
+
+            .custom-select {
+                width: 100%;
+            }
+        }
+
+        .history-dialog-mask {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            background: rgba(15, 23, 42, 0.36);
+            backdrop-filter: blur(10px);
+        }
+
+        .history-dialog-mask.hidden {
+            display: none;
+        }
+
+        .history-dialog {
+            width: min(1200px, 100%);
+            max-height: min(760px, calc(100vh - 48px));
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid rgba(226, 232, 240, 0.92);
+            box-shadow: 0 28px 70px rgba(15, 23, 42, 0.24);
+        }
+
+        .history-dialog-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 16px 18px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        .history-dialog-foot {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 14px;
+            padding: 16px 18px;
+            border-top: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(248, 250, 252, 0.86);
+        }
+
+        .history-dialog-title {
+            color: var(--text-main);
+            font-size: 17px;
+            font-weight: 900;
+        }
+
+        .history-dialog-desc {
+            margin-top: 6px;
+            color: var(--text-sub);
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .history-search-input {
+            width: 320px;
+            height: 36px;
+            padding: 0 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main);
+            font-size: 13px;
+            outline: none;
+        }
+
+        .history-search-input:focus {
+            border-color: rgba(22, 119, 255, 0.5);
+            box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.08);
+        }
+
+        .history-search-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .history-close {
+            width: 32px;
+            height: 32px;
+            border: 0;
+            border-radius: 10px;
+            color: var(--text-sub);
+            background: rgba(248, 250, 252, 0.9);
+            font-size: 20px;
+        }
+
+        .history-dialog-body {
+            flex: 1;
+            min-height: 0;
+            overflow: auto;
+            padding: 16px 18px 18px;
+        }
+
+        .history-toolbar {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) repeat(3, 150px);
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .history-input,
+        .history-select {
+            width: 100%;
+            height: 36px;
+            outline: none;
+            border-radius: 9px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main);
+            padding: 0 10px;
+            font-size: 12px;
+        }
+
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            overflow: hidden;
+            border-radius: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(255, 255, 255, 0.76);
+        }
+
+        .history-table th,
+        .history-table td {
+            padding: 12px 10px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            text-align: left;
+            vertical-align: top;
+            font-size: 12px;
+            line-height: 1.55;
+        }
+
+        .history-table th {
+            color: var(--text-muted);
+            background: rgba(248, 250, 252, 0.9);
+            font-weight: 900;
+        }
+
+        .history-table td {
+            color: var(--text-sub);
+        }
+
+        .history-table tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .history-series {
+            color: var(--text-main);
+            font-weight: 900;
+        }
+
+        .history-action-cell {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        .history-text-btn {
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: #fff;
+            color: var(--text-main);
+            font-size: 12px;
+            font-weight: 800;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .history-text-btn.primary {
+            color: #fff;
+            border-color: transparent;
+            background: linear-gradient(135deg, var(--primary), var(--cyan));
+        }
+
+        .history-text-btn.danger {
+            color: #dc2626;
+            background: rgba(254, 242, 242, 0.86);
+            border-color: rgba(239, 68, 68, 0.18);
+        }
+
+        .version-tag {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: linear-gradient(135deg, rgba(22, 119, 255, 0.1), rgba(8, 151, 156, 0.1));
+            color: var(--primary-dark);
+            font-size: 11px;
+            font-weight: 800;
+            border: 1px solid rgba(22, 119, 255, 0.2);
+        }
+
+        .version-selector {
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background: rgba(255, 255, 255, 0.9);
+            color: var(--text-main);
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            outline: none;
+        }
+
+        .version-selector:hover {
+            border-color: rgba(22, 119, 255, 0.3);
+        }
+
+        .version-selector:focus {
+            border-color: rgba(22, 119, 255, 0.5);
+            box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.08);
+        }
+
+        @media (max-width: 760px) {
+            .history-toolbar {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .delete-warning {
+            color: var(--text-sub);
+            font-size: 13px;
+            line-height: 1.7;
+        }
+
+        .detail-section {
+            margin-bottom: 16px;
+        }
+
+        .detail-section-title {
+            color: var(--text-main);
+            font-size: 14px;
+            font-weight: 900;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .detail-section-title::before {
+            content: '';
+            width: 3px;
+            height: 14px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, var(--primary), var(--cyan));
+        }
+
+        /* Report dialog styles */
+        .report-dialog-mask {
+            position: fixed;
+            inset: 0;
+            z-index: 900;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+            background: rgba(15, 23, 42, 0.36);
+            backdrop-filter: blur(10px);
+        }
+
+        .report-dialog-mask.hidden {
+            display: none;
+        }
+
+        .report-dialog {
+            width: min(900px, 100%);
+            max-height: calc(100vh - 120px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid rgba(226, 232, 240, 0.92);
+            box-shadow: 0 28px 70px rgba(15, 23, 42, 0.24);
+        }
+
+        .report-dialog-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 18px 20px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        .report-dialog-title {
+            color: var(--text-main);
+            font-size: 18px;
+            font-weight: 900;
+        }
+
+        .report-dialog-desc {
+            color: var(--text-sub);
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+        .report-close {
+            width: 32px;
+            height: 32px;
+            border: 0;
+            border-radius: 10px;
+            color: var(--text-sub);
+            background: rgba(248, 250, 252, 0.9);
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        .report-dialog-body {
+            padding: 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 16px;
+        }
+
+        .report-table th,
+        .report-table td {
+            padding: 12px 14px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            text-align: left;
+            font-size: 13px;
+        }
+
+        .report-table th {
+            background: #f1f5f9;
+            font-weight: 800;
+            font-size: 12px;
+            color: var(--text-main);
+        }
+
+        .report-table td {
+            color: var(--text-sub);
+        }
+
+        .report-table tfoot td {
+            background: rgba(22, 119, 255, 0.04);
+            font-weight: 900;
+            color: var(--text-main);
+            border-bottom: 0;
+        }
+
+        .report-info-section {
+            margin-bottom: 16px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            background: rgba(248, 250, 252, 0.6);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .report-info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .report-info-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .report-info-label {
+            font-size: 12px;
+            color: var(--text-sub);
+            font-weight: 700;
+        }
+
+        .report-info-value {
+            font-size: 13px;
+            color: var(--text-main);
+            font-weight: 800;
+        }
+
+        .report-note {
+            margin-top: 16px;
+            padding: 14px 16px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .note-title {
+            font-size: 12px;
+            color: var(--text-main);
+            font-weight: 800;
+            margin-bottom: 8px;
+        }
+
+        .note-content {
+            font-size: 12px;
+            color: var(--text-sub);
+            line-height: 1.8;
+        }
+
+        .report-dialog-foot {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 16px 20px;
+            border-top: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(255, 255, 255, 0.72);
+        }
+
+        .cost-lock-section,
+        .bom-detail-section {
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--text-main);
+            margin-bottom: 12px;
+        }
+
+        .section-title .icon-bar {
+            width: 3px;
+            height: 14px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, var(--primary), var(--cyan));
+        }
+
+        .filter-disabled { opacity: 0.55; pointer-events: none; }
+        .filter-disabled .custom-select-trigger { cursor: not-allowed; background: #f8fafc; }
+        .btn.outline[disabled] { cursor: not-allowed; }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <header class="topbar">
+            <div class="brand">
+                <img src="/design/platform-logo.svg" alt="行业化数字工厂 Logo" class="logo">
+                <div>
+                    <div class="title-line">
+                        <h1>智能报价</h1>
+                    </div>
+                    <div class="subtitle">基于 BOM 清单自动生成产品成本表和报价表</div>
+                </div>
+            </div>
+            <div class="actions">
+                <button class="btn ghost" type="button" onclick="goHome()">
+                    <svg viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+                    返回门户
+                </button>
+                <button class="btn" type="button" data-history-open>
+                    <svg viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>
+                    历史报价记录
+                </button>
+            </div>
+        </header>
+
+        <div class="filter-bar" id="filterBar">
+            <div class="filter-group">
+                <label class="filter-label">
+                    <svg viewBox="0 0 24 24"><path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/><circle cx="12" cy="12" r="3.5"/></svg>
+                    产品系列
+                </label>
+                <div class="custom-select" data-select="series">
+                    <div class="custom-select-trigger" data-trigger>
+                        <span class="placeholder">请选择产品系列</span>
+                        <span class="arrow"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></span>
+                    </div>
+                    <div class="custom-select-panel" data-panel>
+                        <div class="custom-select-search">
+                            <input type="text" placeholder="搜索产品系列..." data-search>
+                        </div>
+                        <div class="custom-select-list" data-list>
+                            <div class="custom-select-item" data-value="storage">存储柜系列</div>
+                            <div class="custom-select-item" data-value="filing">档案柜系列</div>
+                            <div class="custom-select-item" data-value="locker">更衣柜系列</div>
+                            <div class="custom-select-item" data-value="safe">保险柜系列</div>
+                            <div class="custom-select-item" data-value="shelf">货架系列</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="filter-group">
+                <label class="filter-label">
+                    <svg viewBox="0 0 24 24"><path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M8 8h8"/><path d="M9 11l3 3 3-3"/></svg>
+                    产品规格
+                </label>
+                <div class="custom-select" data-select="spec">
+                    <div class="custom-select-trigger" data-trigger>
+                        <span class="placeholder">请选择产品规格</span>
+                        <span class="arrow"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></span>
+                    </div>
+                    <div class="custom-select-panel" data-panel>
+                        <div class="custom-select-search">
+                            <input type="text" placeholder="搜索产品规格..." data-search>
+                        </div>
+                        <div class="custom-select-list" data-list>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="filter-group">
+                <label class="filter-label">
+                    <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+                    BOM 版本
+                </label>
+                <div class="custom-select" data-select="version">
+                    <div class="custom-select-trigger" data-trigger>
+                        <span class="placeholder">请选择 BOM 版本</span>
+                        <span class="arrow"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></span>
+                    </div>
+                    <div class="custom-select-panel" data-panel>
+                        <div class="custom-select-search">
+                            <input type="text" placeholder="搜索 BOM 版本..." data-search>
+                        </div>
+                        <div class="custom-select-list" data-list>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="flex: 1;"></div>
+        </div>
+
+        <div class="upload-dialog-mask hidden" id="uploadDialog">
+            <div class="upload-dialog" role="dialog" aria-modal="true" aria-labelledby="uploadDialogTitle">
+                <div class="upload-dialog-head">
+                    <div>
+                        <div class="upload-dialog-title" id="uploadDialogTitle">上传 BOM 文件</div>
+                    </div>
+                    <button class="upload-close" type="button" data-upload-close>×</button>
+                </div>
+                <div class="upload-dialog-body">
+                    <div class="upload-zone" id="uploadZone">
+                        <div class="upload-icon">
+                            <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        </div>
+                        <div class="upload-title">拖拽 BOM 文件到此处</div>
+                        <div class="upload-desc">或点击选择文件上传，系统将自动解析并生成报价</div>
+                        <div class="upload-formats">
+                            <span class="format-tag">.xlsx</span>
+                            <span class="format-tag">.xls</span>
+                            <span class="format-tag">.csv</span>
+                            <span class="format-tag">.txt</span>
+                        </div>
+                    </div>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.txt" style="display: none;">
+
+                    <div class="upload-file-info hidden" id="fileInfo" style="margin-top: 16px;">
+                        <div class="file-icon">Excel</div>
+                        <div class="file-details">
+                            <div class="file-name" id="fileName">BOM清单.xlsx</div>
+                            <div class="file-size" id="fileSize">128 KB</div>
+                        </div>
+                        <button class="file-remove" type="button" id="fileRemove">×</button>
+                    </div>
+
+                    <div class="upload-action-bar hidden" id="uploadActions" style="margin-top: 16px;">
+                        <button class="btn primary" type="button" id="startQuote">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 3v3"/><path d="M12 18v3"/><path d="M3 12h3"/><path d="M18 12h3"/></svg>
+                            开始估价
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="workspace">
+            <div class="main-area">
+                <div class="bom-section" id="bomSection">
+                    <div class="empty-state" id="bomEmpty">
+                        <div class="empty-icon">
+                            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                        </div>
+                        <div class="empty-title">请选择或上传 BOM 清单</div>
+                        <div class="empty-desc">请依次选择产品系列 → 产品规格 → BOM 版本，系统将自动加载对应的 BOM 物料清单和单价信息。</div>
+                        <div style="display: flex; gap: 10px; margin-top: 16px;">
+                            <button class="btn primary" type="button" id="openUploadFromEmpty">
+                                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                上传 BOM 文件
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="bomContent" class="hidden">
+                        <div class="section-head">
+                            <div class="section-title">
+                                <span class="icon-bar"></span>
+                                BOM 明细清单
+                            </div>
+                            <button class="btn dark" type="button" id="openUploadFromBom">
+                                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                上传 BOM 文件
+                            </button>
+                        </div>
+                        <div class="bom-table-wrap">
+                            <table class="bom-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 20%;">物料名称</th>
+                                        <th style="width: 18%;">规格</th>
+                                        <th style="width: 10%; text-align: center;">单位</th>
+                                        <th style="width: 14%; text-align: right;">用量(含损耗)</th>
+                                        <th style="width: 18%; text-align: right;">材料单价(元)</th>
+                                        <th style="width: 20%; text-align: right;">材料小计(元)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bomTableBody">
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="5">材料总成本</td>
+                                        <td class="text-right" id="totalMaterialCost" style="font-size: 14px;">¥0.00</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="rate-section" id="rateSection">
+                    <div class="section-head">
+                        <div class="section-title">
+                            <span class="icon-bar"></span>
+                            费率信息 (根据产品系列自动加载)
+                        </div>
+                    </div>
+                    <div class="rate-list" id="rateList">
+                        <div class="rate-item">
+                            <div class="rate-item-label">材料损耗费率</div>
+                            <div class="rate-value" id="lossRateValue">—</div>
+                        </div>
+                        <div class="rate-item">
+                            <div class="rate-item-label">制造成本费率</div>
+                            <div class="rate-value" id="manufactureRateValue">—</div>
+                        </div>
+                        <div class="rate-item">
+                            <div class="rate-item-label">管理成本费率</div>
+                            <div class="rate-value" id="managementRateValue">—</div>
+                        </div>
+                        <div class="rate-item">
+                            <div class="rate-item-label">利润率</div>
+                            <div class="rate-value" id="profitRateValue">—</div>
+                        </div>
+                        <div class="rate-item">
+                            <div class="rate-item-label">增值税率</div>
+                            <div class="rate-value" id="taxRateValue">—</div>
+                        </div>
+                    </div>
+                    <div class="rate-note">本期费率根据产品系列自动加载，暂不支持手动调整</div>
+                </div>
+            </div>
+
+            <div class="summary-card" id="summaryCard">
+                <div class="summary-head">
+                    <div class="summary-title">
+                        <svg viewBox="0 0 24 24"><path d="M12 2v3"/><path d="M12 19v3"/><path d="M3 12h3"/><path d="M18 12h3"/><circle cx="12" cy="12" r="3.5"/></svg>
+                        报价汇总
+                    </div>
+                </div>
+                <div class="summary-body">
+                    <div class="summary-item">
+                        <span class="summary-label">材料总成本</span>
+                        <span class="summary-value" id="sumMaterialCost">¥0.00</span>
+                    </div>
+                    <div class="summary-divider"></div>
+                    <div class="summary-item">
+                        <span class="summary-label">损耗成本</span>
+                        <span class="summary-value" id="sumLossCost">¥0.00</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">制造成本</span>
+                        <span class="summary-value" id="sumManufactureCost">¥0.00</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">管理成本</span>
+                        <span class="summary-value" id="sumManagementCost">¥0.00</span>
+                    </div>
+                    <div class="summary-divider"></div>
+                    <div class="summary-item">
+                        <span class="summary-label">总成本</span>
+                        <span class="summary-value" id="sumTotalCost">¥0.00</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">利润</span>
+                        <span class="summary-value" id="sumProfit">¥0.00</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">税额</span>
+                        <span class="summary-value" id="sumTax">¥0.00</span>
+                    </div>
+                    <div class="summary-divider"></div>
+                    <div class="summary-item">
+                        <span class="summary-label">含税单价</span>
+                        <span class="summary-value highlight" id="sumUnitPrice">¥0.00</span>
+                    </div>
+                </div>
+
+                <div class="batch-section">
+                    <span class="batch-label">批量数量</span>
+                    <input type="number" class="batch-input" id="batchInput" value="100" min="1">
+                    <span class="batch-unit">件</span>
+                </div>
+
+                <div class="summary-body" style="padding-top: 0;">
+                    <div class="summary-divider" style="margin: 0;"></div>
+                    <div class="summary-item">
+                        <span class="summary-label">批量总价</span>
+                        <span class="summary-value total" id="sumTotalPrice">¥0.00</span>
+                    </div>
+                </div>
+
+                <div class="summary-actions">
+                    <button class="btn full" type="button" id="saveQuote">
+                        <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                        保存报价
+                    </button>
+                    <button class="btn outline" type="button" id="generateCost" disabled style="opacity: 0.6;">
+                        <svg viewBox="0 0 24 24"><path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M9 9h6"/><path d="M9 13h4"/></svg>
+                        产品成本表
+                    </button>
+                    <button class="btn outline" type="button" id="generateQuote" disabled style="opacity: 0.6;">
+                        <svg viewBox="0 0 24 24"><path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M8 8h8"/><path d="M9 11l3 3 3-3"/></svg>
+                        产品报价表
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="history-dialog-mask hidden" id="historyDialog">
+        <div class="history-dialog" role="dialog" aria-modal="true" aria-labelledby="historyDialogTitle">
+            <div class="history-dialog-head">
+                <div>
+                    <div class="history-dialog-title" id="historyDialogTitle">历史报价记录</div>
+                </div>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <input type="text" class="history-search-input" id="historySearchInput" placeholder="搜索产品名称、系列、规格...">
+                    <button class="history-close" type="button" data-history-close>×</button>
+                </div>
+            </div>
+            <div class="history-dialog-body">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 18%;">产品名称</th>
+                            <th style="width: 12%;">产品系列</th>
+                            <th style="width: 14%;">规格</th>
+                            <th style="width: 8%;">版本</th>
+                            <th style="width: 14%;">含税单价</th>
+                            <th style="width: 14%;">创建时间</th>
+                            <th style="width: 12%;">创建人</th>
+                            <th style="width: 8%; text-align: right;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="history-dialog-mask hidden" id="detailDialog">
+        <div class="history-dialog" role="dialog" aria-modal="true" aria-labelledby="detailDialogTitle">
+            <div class="history-dialog-head">
+                <div>
+                    <div class="history-dialog-title" id="detailDialogTitle">报价详情 - 京东款存储柜</div>
+                    <div class="history-dialog-desc">HDG-001 · <span id="detailVersion">V1.0</span> · 2026-05-12</div>
+                </div>
+                <div style="display: flex; gap: 8px; align-items: center;">
+                    <select class="version-selector" id="versionSelector">
+                        <option value="1.2">V1.2</option>
+                        <option value="1.1">V1.1</option>
+                        <option value="1.0">V1.0</option>
+                    </select>
+                    <button class="history-close" type="button" data-detail-close>×</button>
+                </div>
+            </div>
+            <div class="history-dialog-body">
+                <div class="detail-section">
+                    <div class="detail-section-title">成本明细</div>
+                    <table class="history-table">
+                        <thead>
+                            <tr><th>物料名称</th><th>规格</th><th>单位</th><th>用量</th><th>单价</th><th>小计</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td class="material-name">冷轧钢板</td><td class="material-spec">SPCC 0.8mm</td><td>kg</td><td>12.50</td><td>¥6.50</td><td style="font-weight: 800;">¥81.25</td></tr>
+                            <tr><td class="material-name">冷轧钢板</td><td class="material-spec">SPCC 0.6mm</td><td>kg</td><td>8.00</td><td>¥6.20</td><td style="font-weight: 800;">¥49.60</td></tr>
+                            <tr><td class="material-name">滑轮组件</td><td class="material-spec">Φ40mm 标准</td><td>套</td><td>4.00</td><td>¥8.00</td><td style="font-weight: 800;">¥32.00</td></tr>
+                            <tr><td class="material-name">门锁</td><td class="material-spec">凸轮锁 简易</td><td>个</td><td>1.00</td><td>¥12.00</td><td style="font-weight: 800;">¥12.00</td></tr>
+                            <tr><td class="material-name">铰链</td><td class="material-spec">普通锁</td><td>个</td><td>4.00</td><td>¥5.50</td><td style="font-weight: 800;">¥22.00</td></tr>
+                            <tr><td class="material-name">粉末涂料</td><td class="material-spec">环氧树脂</td><td>kg</td><td>1.20</td><td>¥28.00</td><td style="font-weight: 800;">¥33.60</td></tr>
+                            <tr><td class="material-name">包装纸箱</td><td class="material-spec">三层瓦楞</td><td>个</td><td>1.00</td><td>¥8.00</td><td style="font-weight: 800;">¥8.00</td></tr>
+                        </tbody>
+                        <tfoot>
+                            <tr><td colspan="5" style="text-align: right; font-weight: 900;">材料总成本</td><td style="font-weight: 900; color: var(--primary-dark);">¥238.45</td></tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="detail-section">
+                    <div class="detail-section-title">报价明细</div>
+                    <table class="history-table">
+                        <thead>
+                            <tr><th>费用项目</th><th>费率</th><th>金额</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>材料总成本</td><td>—</td><td style="font-weight: 800;">¥238.45</td></tr>
+                            <tr><td>损耗成本</td><td>3.0%</td><td style="font-weight: 800;">¥7.15</td></tr>
+                            <tr><td>制造成本</td><td>25.0%</td><td style="font-weight: 800;">¥61.40</td></tr>
+                            <tr><td>管理成本</td><td>10.0%</td><td style="font-weight: 800;">¥30.70</td></tr>
+                            <tr><td>利润</td><td>15.0%</td><td style="font-weight: 800;">¥50.45</td></tr>
+                            <tr><td>税额</td><td>13.0%</td><td style="font-weight: 800;">¥49.58</td></tr>
+                        </tbody>
+                        <tfoot>
+                            <tr><td colspan="2" style="text-align: right; font-weight: 900;">含税单价</td><td style="font-weight: 900; color: var(--primary-dark); font-size: 14px;">¥457.93</td></tr>
+                            <tr><td colspan="2" style="text-align: right; font-weight: 900;">批量总价</td><td style="font-weight: 900; color: var(--primary-dark); font-size: 14px;">¥45,792.77 (100件)</td></tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+            <div class="history-dialog-foot">
+                <button class="btn ghost" type="button" data-detail-close>关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 产品成本表弹窗 -->
+    <div class="report-dialog-mask hidden" id="costReportDialog">
+        <div class="report-dialog" role="dialog" aria-modal="true" aria-labelledby="costReportTitle">
+            <div class="report-dialog-head">
+                <div>
+                    <div class="report-dialog-title" id="costReportTitle">产品成本表</div>
+                    <div class="report-dialog-desc">产品系列：<span id="costProductSeries">存储柜系列</span> · 规格：<span id="costProductSpec">1800×900×400</span> · 版本：<span id="costVersion">V1.2</span></div>
+                </div>
+                <button class="report-close" type="button" data-cost-close>×</button>
+            </div>
+            <div class="report-dialog-body">
+                <!-- 成本锁定表 -->
+                <div class="cost-lock-section">
+                    <div class="section-title">
+                        <span class="icon-bar"></span>
+                        成本锁定表
+                    </div>
+                    <div class="cost-lock-warning">
+                        <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        <div>
+                            <div class="warning-title">生产成本控制标准</div>
+                            <div class="warning-desc">此锁定成本为生产成本上限，实际生产过程中不得高于此标准</div>
+                        </div>
+                    </div>
+                    <table class="report-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 40%;">成本项目</th>
+                                <th style="width: 20%;">费率</th>
+                                <th style="width: 40%;">锁定金额</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>
+                                    <div style="font-weight: 800; color: var(--text-main);">材料总成本</div>
+                                    <div style="font-size: 11px; color: var(--text-muted);">BOM 物料成本总和</div>
+                                </td>
+                                <td>—</td>
+                                <td style="font-weight: 800;">¥238.45</td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div style="font-weight: 800; color: var(--text-main);">损耗成本</div>
+                                    <div style="font-size: 11px; color: var(--text-muted);">材料损耗预留</div>
+                                </td>
+                                <td>3.0%</td>
+                                <td style="font-weight: 800;">¥7.15</td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div style="font-weight: 800; color: var(--text-main);">制造成本</div>
+                                    <div style="font-size: 11px; color: var(--text-muted);">生产加工成本</div>
+                                </td>
+                                <td>25.0%</td>
+                                <td style="font-weight: 800;">¥61.40</td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="2" style="text-align: right; font-weight: 900;">
+                                    <span style="color: var(--primary-dark);">锁定成本合计</span>
+                                    <span style="font-weight: 700; font-size: 11px; color: var(--text-muted);">（生产成本上限）</span>
+                                </td>
+                                <td style="font-weight: 900; color: var(--primary-dark); font-size: 16px;">¥307.00</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                    <div class="cost-lock-note">
+                        <div class="note-icon">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                        </div>
+                        <div class="note-content">
+                            <strong>成本控制说明：</strong>锁定成本是产品生产的成本上限标准。在生产过程中，实际发生的材料成本、损耗成本和制造成本之和不得超过此锁定金额。如确需调整，需重新发起报价审批流程。
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BOM 物料明细 -->
+                <div class="bom-detail-section">
+                    <div class="section-title">
+                        <span class="icon-bar"></span>
+                        BOM 物料明细
+                    </div>
+                    <table class="report-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 25%;">物料名称</th>
+                                <th style="width: 25%;">规格</th>
+                                <th style="width: 10%;">单位</th>
+                                <th style="width: 15%;">用量 (含损耗)</th>
+                                <th style="width: 15%;">材料单价 (元)</th>
+                                <th style="width: 10%;">材料小计 (元)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="costBomTableBody">
+                            <tr><td class="material-name">冷轧钢板</td><td class="material-spec">SPCC 0.8mm</td><td>kg</td><td>12.50</td><td>¥6.50</td><td style="font-weight: 800;">¥81.25</td></tr>
+                            <tr><td class="material-name">冷轧钢板</td><td class="material-spec">SPCC 0.6mm</td><td>kg</td><td>8.00</td><td>¥6.20</td><td style="font-weight: 800;">¥49.60</td></tr>
+                            <tr><td class="material-name">滑轮组件</td><td class="material-spec">Φ40mm 标准</td><td>套</td><td>4.00</td><td>¥8.00</td><td style="font-weight: 800;">¥32.00</td></tr>
+                            <tr><td class="material-name">门锁</td><td class="material-spec">凸轮锁 简易</td><td>个</td><td>1.00</td><td>¥12.00</td><td style="font-weight: 800;">¥12.00</td></tr>
+                            <tr><td class="material-name">铰链</td><td class="material-spec">普通锁</td><td>个</td><td>4.00</td><td>¥5.50</td><td style="font-weight: 800;">¥22.00</td></tr>
+                            <tr><td class="material-name">粉末涂料</td><td class="material-spec">环氧树脂</td><td>kg</td><td>1.20</td><td>¥28.00</td><td style="font-weight: 800;">¥33.60</td></tr>
+                            <tr><td class="material-name">包装纸箱</td><td class="material-spec">三层瓦楞</td><td>个</td><td>1.00</td><td>¥8.00</td><td style="font-weight: 800;">¥8.00</td></tr>
+                        </tbody>
+                        <tfoot>
+                            <tr><td colspan="5" style="text-align: right; font-weight: 900;">材料总成本</td><td style="font-weight: 900; color: var(--primary-dark);">¥238.45</td></tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="report-note">
+                    <div class="note-title">说明：</div>
+                    <div class="note-content">
+                        1. 锁定成本仅包含材料成本、损耗成本和制造成本，用于生产成本控制；<br>
+                        2. 材料总成本为 BOM 表中所有物料成本之和；<br>
+                        3. 损耗成本按材料总成本的 3% 计算；<br>
+                        4. 制造成本按 (材料总成本 + 损耗成本) × 25% 计算。
+                    </div>
+                </div>
+            </div>
+            <div class="report-dialog-foot">
+                <button class="btn ghost" type="button" data-cost-close>关闭</button>
+                <button class="btn primary" type="button" id="exportCostReport">
+                    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    导出 Excel
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 产品报价表弹窗 -->
+    <div class="report-dialog-mask hidden" id="quoteReportDialog">
+        <div class="report-dialog" role="dialog" aria-modal="true" aria-labelledby="quoteReportTitle">
+            <div class="report-dialog-head">
+                <div>
+                    <div class="report-dialog-title" id="quoteReportTitle">产品报价表</div>
+                    <div class="report-dialog-desc">产品系列：<span id="quoteProductSeries">存储柜系列</span> · 规格：<span id="quoteProductSpec">1800×900×400</span> · 版本：<span id="quoteVersion">V1.2</span></div>
+                </div>
+                <button class="report-close" type="button" data-quote-close>×</button>
+            </div>
+            <div class="report-dialog-body">
+                <div class="report-info-section">
+                    <div class="report-info-grid">
+                        <div class="report-info-item">
+                            <span class="report-info-label">报价单号：</span>
+                            <span class="report-info-value" id="quoteNo">QT-20260515-001</span>
+                        </div>
+                        <div class="report-info-item">
+                            <span class="report-info-label">创建时间：</span>
+                            <span class="report-info-value" id="quoteDate">2026-05-15</span>
+                        </div>
+                        <div class="report-info-item">
+                            <span class="report-info-label">创建人：</span>
+                            <span class="report-info-value" id="quoteCreator">张三</span>
+                        </div>
+                        <div class="report-info-item">
+                            <span class="report-info-label">批量数量：</span>
+                            <span class="report-info-value" id="quoteQuantity">100 件</span>
+                        </div>
+                    </div>
+                </div>
+
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 40%;">费用项目</th>
+                            <th style="width: 20%;">费率</th>
+                            <th style="width: 40%;">金额</th>
+                        </tr>
+                    </thead>
+                    <tbody id="quoteReportTableBody">
+                        <tr><td>材料总成本</td><td>—</td><td style="font-weight: 800;">¥238.45</td></tr>
+                        <tr><td>损耗成本</td><td>3.0%</td><td style="font-weight: 800;">¥7.15</td></tr>
+                        <tr><td>制造成本</td><td>25.0%</td><td style="font-weight: 800;">¥61.40</td></tr>
+                        <tr><td>管理成本</td><td>10.0%</td><td style="font-weight: 800;">¥30.70</td></tr>
+                        <tr><td>利润</td><td>15.0%</td><td style="font-weight: 800;">¥50.45</td></tr>
+                        <tr><td>税额</td><td>13.0%</td><td style="font-weight: 800;">¥49.58</td></tr>
+                    </tbody>
+                    <tfoot>
+                        <tr><td colspan="2" style="text-align: right; font-weight: 900;">含税单价</td><td style="font-weight: 900; color: var(--primary-dark); font-size: 14px;">¥457.93</td></tr>
+                        <tr><td colspan="2" style="text-align: right; font-weight: 900;">批量总价</td><td style="font-weight: 900; color: var(--primary-dark); font-size: 14px;">¥45,792.77</td></tr>
+                    </tfoot>
+                </table>
+
+                <div class="report-note">
+                    <div class="note-title">备注说明：</div>
+                    <div class="note-content">
+                        1. 本报价单有效期为 30 天；<br>
+                        2. 价格包含材料成本、制造成本、管理成本、利润及税金；<br>
+                        3. 批量订单可享受更优惠价格，具体请咨询销售人员；<br>
+                        4. 最终价格以合同为准。
+                    </div>
+                </div>
+            </div>
+            <div class="report-dialog-foot">
+                <button class="btn ghost" type="button" data-quote-close>关闭</button>
+                <button class="btn primary" type="button" id="exportQuoteReport">
+                    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    导出 Excel
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="history-dialog-mask hidden" id="deleteDialog">
+        <div class="history-dialog" role="dialog" aria-modal="true" aria-labelledby="deleteTitle" style="width: min(460px, 100%);">
+            <div class="history-dialog-head">
+                <div><div class="history-dialog-title" id="deleteTitle">删除报价记录</div></div>
+                <button class="history-close" type="button" data-delete-close>×</button>
+            </div>
+            <div class="history-dialog-body">
+                <div class="delete-warning" id="deleteDialogMessage">确定要删除这条报价记录吗？删除后无法恢复。</div>
+            </div>
+            <div class="history-dialog-foot">
+                <button class="btn ghost" type="button" data-delete-close>取消</button>
+                <button class="history-text-btn danger" type="button" id="confirmDeleteBtn">确认删除</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/common/api-config.js"></script>
+    <script src="/common/auth-guard.js"></script>
+    <script src="/assets/js/dialog.js"></script>
+    <script src="/assets/js/app.js"></script>
+    <script src="/quotation/smart-quotation-app.js"></script>
+</body>
+</html>

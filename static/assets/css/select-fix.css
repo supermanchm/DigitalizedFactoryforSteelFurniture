@@ -1,0 +1,43 @@
+/**
+ * 下拉框选项样式修复
+ * 确保所有 select 元素的选项在深色背景下可见
+ *
+ * 浏览器原生 select 控件（包括展开后的下拉项面板、滚动条、下拉箭头）
+ * 默认走系统主题，浅色系统下会出现"白底白字"看不见。
+ * 解决方案：
+ *   1) `color-scheme: dark` 让浏览器以深色模式渲染原生 UI（现代浏览器都支持）
+ *   2) 显式声明 option 的背景色 + 文字色作为兼容性回退
+ */
+
+/* 全局 select 控件以深色模式渲染 */
+select { color-scheme: dark; }
+
+/* 全局 select option 样式 */
+select option {
+  background-color: #1a1a2e;
+  color: #ffffff;
+}
+
+/* 表单组中的 select */
+.form-group select option {
+  background-color: #1a1a2e;
+  color: #ffffff;
+}
+
+/* 筛选组中的 select */
+.filter-group select option {
+  background-color: #1a1a2e;
+  color: #ffffff;
+}
+
+/* BOM 选择器中的 select */
+.db-bom-selector select option {
+  background-color: #1a1a2e;
+  color: #ffffff;
+}
+
+/* 配件选择中的 select */
+.part-select select option {
+  background-color: #1a1a2e;
+  color: #ffffff;
+}

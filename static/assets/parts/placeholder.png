@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+  <rect width="120" height="120" fill="#1a1a2e"/>
+  <rect x="30" y="30" width="60" height="60" fill="none" stroke="#667eea" stroke-width="2" stroke-dasharray="5,5"/>
+  <text x="60" y="65" text-anchor="middle" fill="#667eea" font-size="12" font-family="Arial">配件图片</text>
+</svg>
