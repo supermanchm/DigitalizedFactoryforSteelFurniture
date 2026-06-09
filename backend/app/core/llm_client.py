@@ -256,7 +256,7 @@ class DashScopeClient:
             return {
                 "success": False,
                 "error": str(exc),
-                "params": {},
+                "params": {}, 
                 "raw_response": None,
             }
 

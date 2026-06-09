@@ -9,8 +9,8 @@
  * 前后端分离部署场景下，API 地址读取优先级：
  * 1. window.__API_BASE_URL__ （由 Nginx 或 HTML 模板注入）
  * 2. localStorage.__API_BASE_URL__ （用户自定义）
- * 3. 相对路径 '/api' （Nginx 反向代理场景）
- * 4. 默认值 'http://localhost:8000' （本地开发）
+ * 3. 相对路径 '/api' （前后端同域场景，含本地开发）
+ * 4. 默认值 'http://localhost:8000' （兜底）
  */
 
 function _resolveApiBaseUrl() {
@@ -27,13 +27,12 @@ function _resolveApiBaseUrl() {
         // localStorage 不可用（如隐私模式）
     }
 
-    // 3. 相对路径：前端通过 Nginx 反向代理 /api 到后端
-    //    适用于前后端同域名部署场景
-    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
-        return '';  // 相对路径，走 Nginx 反向代理
+    // 3. 相对路径：前后端同域部署（含本地开发），走同端口 /api
+    if (typeof window !== 'undefined') {
+        return '';  // 相对路径
     }
 
-    // 4. 本地开发默认值
+    // 4. 兜底（非浏览器环境）
     return 'http://localhost:8000';
 }
 

@@ -11,7 +11,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -305,19 +305,46 @@ app.include_router(maintenance_router, prefix="/api/maintenance", tags=["维保�
 
 @app.get("/", tags=["健康检查"])
 async def root():
-    return JSONResponse(
-        content={
-            "service": "行业化数字工厂 API",
-            "version": "1.0.0",
-            "docs": "/docs",
-            "health": "/health",
-        }
-    )
+    return RedirectResponse(url="/common/login.html")
 
 
 @app.get("/health", tags=["健康检查"])
 async def health():
     return {"status": "ok"}
+
+
+# 静态文件 catch-all 路由：放在最后，确保 API 路由优先匹配。
+# 行为与 nginx 一致：/foo/bar → foo/bar.html → foo/bar/index.html
+_STATIC_DIR = _ROOT_DIR / "static"
+_INDEX_PAGES = {"", "/"}
+
+
+@app.get("/{path:path}", tags=["前端静态文件"])
+async def serve_frontend(path: str, request: Request):
+    # 跳过 API 路径（虽然路由顺序保证了不会到这里，但双重保险）
+    if path.startswith("api/"):
+        raise HTTPException(status_code=404, detail="Not Found")
+
+    file_path = _STATIC_DIR / path
+    # 1) 精确文件命中
+    if file_path.is_file():
+        return FileResponse(str(file_path))
+    # 2) 补 .html 后缀（模拟 nginx try_files）
+    html_path = _STATIC_DIR / (path + ".html")
+    if html_path.is_file():
+        return FileResponse(str(html_path))
+    # 3) 目录 → index.html
+    if file_path.is_dir():
+        index = file_path / "index.html"
+        if index.is_file():
+            return FileResponse(str(index))
+    # 4) 根路径
+    if path in _INDEX_PAGES:
+        login = _STATIC_DIR / "common" / "login.html"
+        if login.is_file():
+            return FileResponse(str(login))
+
+    raise HTTPException(status_code=404, detail="Not Found")
 
 
 if __name__ == "__main__":
