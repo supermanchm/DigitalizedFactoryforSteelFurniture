@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import os
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.pool import NullPool
@@ -12,7 +12,7 @@ from sqlalchemy.pool import NullPool
 logger = logging.getLogger("app.database")
 
 # 所有模块共享的 schema 列表；新增模块时在这里登记
-SCHEMAS: tuple[str, ...] = ("platform", "design", "quotation", "order", "production_plan", "production_report", "equipment", "maintenance")
+SCHEMAS: tuple[str, ...] = ("platform", "design", "quotation", "order", "production_plan", "production_report", "equipment", "maintenance", "products")
 
 
 def _build_database_url() -> str:
@@ -87,6 +87,7 @@ async def init_db() -> None:
     from app.modules.production_report.models import WorkReport  # noqa: F401
     from app.modules.equipment.models import Equipment  # noqa: F401
     from app.modules.maintenance.models import MaintenanceTask, WorkOrder  # noqa: F401
+    from app.modules.product.models import Product, ProductCategory, BomItem, ProcessStep, QualityInspection  # noqa: F401
 
     logger.info("开始初始化数据库 schema: %s", ", ".join(SCHEMAS))
     async with engine.begin() as conn:
@@ -118,7 +119,79 @@ async def init_db() -> None:
         await conn.execute(text(
             "ALTER TABLE quotation.quotations ADD COLUMN IF NOT EXISTS unit_price NUMERIC(10, 2)"
         ))
+        # 产品模块：缩略图与 GLB 3D 模型
+        await conn.execute(text("ALTER TABLE products.products ADD COLUMN IF NOT EXISTS thumbnail_data BYTEA"))
+        await conn.execute(text("ALTER TABLE products.products ADD COLUMN IF NOT EXISTS glb_file_data BYTEA"))
+        await conn.execute(text("ALTER TABLE products.products ADD COLUMN IF NOT EXISTS drawing_data BYTEA"))
+        # 质量标准：检验图片 URL
+        await conn.execute(text("ALTER TABLE products.quality_inspections ADD COLUMN IF NOT EXISTS measure_image VARCHAR(500) DEFAULT ''"))
+        await conn.execute(text("ALTER TABLE products.quality_inspections ADD COLUMN IF NOT EXISTS ok_image VARCHAR(500) DEFAULT ''"))
+        await conn.execute(text("ALTER TABLE products.quality_inspections ADD COLUMN IF NOT EXISTS ng_image VARCHAR(500) DEFAULT ''"))
+        # 工艺路线：业务场景标签
+        await conn.execute(text("ALTER TABLE products.process_steps ADD COLUMN IF NOT EXISTS context VARCHAR(30) DEFAULT ''"))
+        # BOM：来源字段（make/buy）
+        await conn.execute(text("ALTER TABLE products.boms ADD COLUMN IF NOT EXISTS source VARCHAR(20) DEFAULT 'make'"))
+        # 工艺路线：SOP 文档和图片（向前兼容）
+        await conn.execute(text("ALTER TABLE products.process_steps ADD COLUMN IF NOT EXISTS sop_text TEXT DEFAULT ''"))
+        await conn.execute(text("ALTER TABLE products.process_steps ADD COLUMN IF NOT EXISTS sop_images TEXT[] DEFAULT '{}'"))
+        await conn.execute(text("ALTER TABLE products.process_steps ADD COLUMN IF NOT EXISTS sop_file VARCHAR(500) DEFAULT ''"))
         logger.info("数据库字段兼容处理完成", extra={"details": {"schemas": list(SCHEMAS)}})
+
+        # 4. 预置产品默认分类（表为空时填充）
+        await _seed_default_product_categories(conn)
+
+    # 5. 为已有 STEP 文件的产品自动生成 BOM/工艺/质量模拟数据（在 session 中执行）
+    await _seed_product_mock_data()
+
+
+async def _seed_default_product_categories(conn) -> None:
+    """预置产品默认分类（仅当 product_categories 表为空时执行）。"""
+    from sqlalchemy import text as sa_text
+
+    result = await conn.execute(sa_text('SELECT 1 FROM products.product_categories LIMIT 1'))
+    if result.first() is not None:
+        return
+
+    await conn.execute(sa_text("""
+        INSERT INTO products.product_categories (id, name, parent_id, sort_order) VALUES
+        (1,  '标准件',   NULL, 1),
+        (2,  '定制件',   NULL, 2),
+        (3,  '螺栓',     1,    1),
+        (4,  '齿轮',     1,    2),
+        (5,  '垫圈',     1,    3),
+        (6,  '螺母',     1,    4),
+        (7,  '销轴',     1,    5),
+        (8,  '结构支架', 2,    1),
+        (9,  '连接板',   2,    2),
+        (10, '壳体',     2,    3),
+        (11, '转轴',     2,    4)
+    """))
+    await conn.execute(sa_text("SELECT setval('products.product_categories_id_seq', 12, false)"))
+    logger.info("预置产品默认分类完成，共 11 条")
+
+
+async def _seed_product_mock_data() -> None:
+    """为所有已有 STEP 文件的产品自动填充 BOM/工艺/质量模拟数据（仅当对应表为空时）。"""
+    from app.modules.product.models import Product, BomItem
+    from app.modules.product.router import seed_product_mock_data
+
+    async with async_session_factory() as session:
+        # 查找有 STEP 文件的产品
+        result = await session.execute(
+            select(Product).where(Product.step_file_data.isnot(None))
+        )
+        products = result.scalars().all()
+
+        for product in products:
+            # 检查该产品是否已有 BOM 数据
+            existing = await session.execute(
+                select(BomItem).where(BomItem.product_id == product.id).limit(1)
+            )
+            if existing.first() is None:
+                await seed_product_mock_data(product.id, product.name, session)
+                logger.info("为产品 %s 自动生成了模拟 BOM/工艺/质量数据", product.name)
+
+        await session.commit()
 
 
 async def seed_demo_data() -> None:

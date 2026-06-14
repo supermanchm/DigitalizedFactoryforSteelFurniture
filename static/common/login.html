@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>登录 - 行业化数字工厂</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>维云智造G5 - 登录</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -264,7 +267,7 @@
                 if (data.user && data.user.menu_permissions) {
                     localStorage.setItem('platform_role', JSON.stringify(data.user.menu_permissions));
                 }
-                const redirect = new URLSearchParams(window.location.search).get('redirect') || '/common/index.html';
+                const redirect = new URLSearchParams(window.location.search).get('redirect') || '/dashboard/index.html';
                 window.location.href = redirect;
             } catch (err) {
                 errorText.textContent = err.message || '登录失败，请检查用户名和密码';
