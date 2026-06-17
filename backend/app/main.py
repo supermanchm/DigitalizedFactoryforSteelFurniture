@@ -40,6 +40,7 @@ from app.modules.production_report.router import router as production_report_rou
 from app.modules.equipment.router import router as equipment_router  # noqa: E402
 from app.modules.maintenance.router import generate_due_tasks, router as maintenance_router  # noqa: E402
 from app.modules.product.router import router as product_router  # noqa: E402
+from app.modules.hardware.router import router as hardware_router  # noqa: E402
 
 
 @asynccontextmanager
@@ -206,6 +207,10 @@ _PATH_DESCRIPTIONS = {
     "GET /api/products/{id}": "查看产品详情",
     "GET /api/products/{id}/step-file": "下载 .step 图纸文件",
     "DELETE /api/products/{id}": "删除产品",
+    # 五金件库模块
+    "GET /api/hardware/parts": "查询五金件列表",
+    "GET /api/hardware/parts/search": "自然语言搜索五金件",
+    "GET /api/hardware/categories": "获取五金件分类",
 }
 
 
@@ -333,6 +338,7 @@ app.include_router(production_report_router, prefix="/api/production_report", ta
 app.include_router(equipment_router, prefix="/api/equipment", tags=["设备管理"])
 app.include_router(maintenance_router, prefix="/api/maintenance", tags=["维保任务执行"])
 app.include_router(product_router, prefix="/api/products", tags=["产品管理"])
+app.include_router(hardware_router, prefix="/api/hardware", tags=["五金件库"])
 
 
 @app.get("/", tags=["健康检查"])

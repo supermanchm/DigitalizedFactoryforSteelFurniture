@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import subprocess
@@ -81,10 +82,13 @@ async def convert_step_to_glb_and_thumbnail(
             pass
 
 
-async def _run_freecad_step_to_stl(step_path: str, work_dir: str) -> str:
+async def _run_freecad_step_to_stl(step_path: str, work_dir: str, assembly: bool = False) -> str:
     """阶段 1：调用 FreeCAD 无头 Python 将 STEP 转为 STL。"""
+    cmd = [_FREECAD_PYTHON, _WORKER_SCRIPT, step_path, work_dir]
+    if assembly:
+        cmd.append("--assembly")
     proc = await asyncio.create_subprocess_exec(
-        _FREECAD_PYTHON, _WORKER_SCRIPT, step_path, work_dir,
+        *cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     )
@@ -129,6 +133,8 @@ async def _stl_to_glb(stl_path: str) -> bytes:
             raise RuntimeError("转换后的网格为空")
 
         mesh.fix_normals()
+        # 确保顶点法线已计算（GLB 导出需要，否则前端 PBR 材质渲染为黑色）
+        _ = mesh.vertex_normals
         return mesh.export(file_type='glb')
 
     return await asyncio.to_thread(_convert)
@@ -347,3 +353,167 @@ async def _render_orthographic_drawing(stl_path: str, step_filename: str = "", c
         return buf.getvalue()
 
     return await asyncio.to_thread(_render)
+
+
+async def _generate_exploded_views(
+    work_dir: str, manifest: list[dict], step_filename: str, factor: float = 0.5,
+) -> tuple[bytes | None, bytes | None]:
+    """从逐零件 STL 生成 3D 爆炸 GLB 和 2D 爆炸工程图。"""
+
+    def _build():
+        import trimesh
+
+        meshes = []
+        centers = []
+        for entry in manifest:
+            stl_path = os.path.join(work_dir, entry["stl_file"])
+            if not os.path.exists(stl_path):
+                continue
+            mesh = trimesh.load(stl_path)
+            if isinstance(mesh, trimesh.Scene):
+                mesh = mesh.dump(concatenate=True)
+            if mesh is None or len(mesh.vertices) == 0:
+                continue
+            center = (mesh.bounds[0] + mesh.bounds[1]) / 2.0
+            meshes.append(mesh)
+            centers.append(center)
+
+        if len(meshes) < 2:
+            return None, None
+
+        centers_arr = np.array(centers)
+        centroid = centers_arr.mean(axis=0)
+
+        combined_all = trimesh.util.concatenate(meshes)
+        max_dim = combined_all.bounding_box.extents.max()
+
+        exploded = []
+        for mesh, center in zip(meshes, centers):
+            direction = center - centroid
+            dist = np.linalg.norm(direction)
+            if dist > 0.001:
+                direction = direction / dist
+            else:
+                direction = np.array([0.0, 0.0, 0.0])
+            offset = direction * factor * max_dim
+            displaced = mesh.copy()
+            displaced.apply_translation(offset)
+            exploded.append(displaced)
+
+        exploded_mesh = trimesh.util.concatenate(exploded)
+        exploded_mesh.fix_normals()
+        _ = exploded_mesh.vertex_normals
+        glb_bytes = exploded_mesh.export(file_type='glb')
+
+        exploded_stl = os.path.join(work_dir, "_exploded.stl")
+        exploded_mesh.export(exploded_stl)
+        return glb_bytes, exploded_stl
+
+    result = await asyncio.to_thread(_build)
+    if result is None or result[0] is None:
+        return None, None
+
+    glb_bytes, exploded_stl = result
+    drawing_bytes = await _render_orthographic_drawing(exploded_stl, f"{step_filename}")
+    return glb_bytes, drawing_bytes
+
+
+async def convert_step_assembly(
+    step_data: bytes,
+    step_filename: str = "",
+) -> tuple[bytes, bytes, bytes, list[dict]]:
+    """将 .step 字节流转换为整体资产 + 爆炸视图 + 逐零件资产。
+
+    Returns:
+        (glb_data, thumbnail_data, drawing_data, exploded_glb_data, exploded_drawing_data, parts_list)
+    """
+    work_dir = os.path.join(tempfile.gettempdir(), f"steel_asm_{uuid.uuid4().hex[:8]}")
+    os.makedirs(work_dir, exist_ok=True)
+
+    step_name = Path(step_filename).stem if step_filename else "model"
+    step_path = os.path.join(work_dir, f"{step_name}.step")
+
+    try:
+        with open(step_path, 'wb') as f:
+            f.write(step_data)
+
+        # 阶段 1：FreeCAD STEP→STL（装配体模式）
+        logger.info("FreeCAD 装配体转换开始: %s（%.1f KB）", step_filename, len(step_data) / 1024)
+        stl_path = await _run_freecad_step_to_stl(step_path, work_dir, assembly=True)
+        logger.info("FreeCAD STL 导出完成: %s", stl_path)
+
+        # 阶段 2-4：整体资产
+        logger.info("整体资产转换开始: %s", step_filename)
+        glb_data = await _stl_to_glb(stl_path)
+        thumbnail_data = await _render_thumbnail(stl_path)
+        drawing_data = await _render_orthographic_drawing(stl_path, step_filename)
+
+        # 阶段 5：逐零件资产（如果 manifest 存在）
+        parts_list: list[dict] = []
+        manifest_path = os.path.join(work_dir, "manifest.json")
+        if os.path.exists(manifest_path):
+            with open(manifest_path, 'r', encoding='utf-8') as f:
+                manifest = json.load(f)
+
+            logger.info("发现 %d 个零件，开始逐零件转换", len(manifest))
+
+            async def _convert_part(entry: dict) -> dict | None:
+                part_stl = os.path.join(work_dir, entry["stl_file"])
+                if not os.path.exists(part_stl):
+                    return None
+                part_glb = await _stl_to_glb(part_stl)
+                part_thumb = await _render_thumbnail(part_stl, size=300)
+                part_drawing = await _render_orthographic_drawing(part_stl, entry["label"], canvas_size=800)
+                return {
+                    "label": entry["label"],
+                    "qty": entry.get("qty", 1),
+                    "glb_data": part_glb,
+                    "thumbnail_data": part_thumb,
+                    "drawing_data": part_drawing,
+                }
+
+            results = await asyncio.gather(
+                *[_convert_part(entry) for entry in manifest],
+                return_exceptions=True,
+            )
+            for r in results:
+                if isinstance(r, dict) and r is not None:
+                    parts_list.append(r)
+                elif isinstance(r, Exception):
+                    logger.warning("零件转换失败: %s", r)
+
+        # 阶段 6：爆炸视图（3D GLB + 2D 工程图）
+        exploded_glb_data = None
+        exploded_drawing_data = None
+        if os.path.exists(manifest_path) and len(manifest) >= 2:
+            logger.info("爆炸视图生成开始: %d 个零件", len(manifest))
+            exploded_glb_data, exploded_drawing_data = await _generate_exploded_views(
+                work_dir, manifest, step_filename,
+            )
+            if exploded_glb_data:
+                logger.info(
+                    "爆炸视图生成完成: 3D %.0f KB, 2D %.0f KB",
+                    len(exploded_glb_data) / 1024,
+                    len(exploded_drawing_data) / 1024 if exploded_drawing_data else 0,
+                )
+
+        logger.info(
+            "装配体转换完成: %s → GLB %.0f KB, PNG %.0f KB, 2D %.0f KB, 零件 %d 个",
+            step_filename,
+            len(glb_data) / 1024,
+            len(thumbnail_data) / 1024,
+            len(drawing_data) / 1024,
+            len(parts_list),
+        )
+        return glb_data, thumbnail_data, drawing_data, exploded_glb_data, exploded_drawing_data, parts_list
+
+    finally:
+        for fn in os.listdir(work_dir):
+            try:
+                os.unlink(os.path.join(work_dir, fn))
+            except OSError:
+                pass
+        try:
+            os.rmdir(work_dir)
+        except OSError:
+            pass

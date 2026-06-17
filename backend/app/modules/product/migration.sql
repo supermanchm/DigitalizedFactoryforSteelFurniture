@@ -63,4 +63,9 @@ ON CONFLICT DO NOTHING;
 -- 序列从 12 继续（避免与预置数据冲突）
 SELECT setval('products.product_categories_id_seq', 12, false);
 
+-- 5. 产品表新增字段（增量迁移）
+ALTER TABLE products.products ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'active';
+ALTER TABLE products.products ADD COLUMN IF NOT EXISTS exploded_drawing_data BYTEA;
+ALTER TABLE products.products ADD COLUMN IF NOT EXISTS explosion_config JSONB;
+
 COMMIT;

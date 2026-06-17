@@ -12,7 +12,7 @@ from sqlalchemy.pool import NullPool
 logger = logging.getLogger("app.database")
 
 # 所有模块共享的 schema 列表；新增模块时在这里登记
-SCHEMAS: tuple[str, ...] = ("platform", "design", "quotation", "order", "production_plan", "production_report", "equipment", "maintenance", "products")
+SCHEMAS: tuple[str, ...] = ("platform", "design", "quotation", "order", "production_plan", "production_report", "equipment", "maintenance", "products", "hardware")
 
 
 def _build_database_url() -> str:
@@ -88,6 +88,7 @@ async def init_db() -> None:
     from app.modules.equipment.models import Equipment  # noqa: F401
     from app.modules.maintenance.models import MaintenanceTask, WorkOrder  # noqa: F401
     from app.modules.product.models import Product, ProductCategory, BomItem, ProcessStep, QualityInspection  # noqa: F401
+    from app.modules.hardware.models import HardwarePart  # noqa: F401
 
     logger.info("开始初始化数据库 schema: %s", ", ".join(SCHEMAS))
     async with engine.begin() as conn:
@@ -123,6 +124,10 @@ async def init_db() -> None:
         await conn.execute(text("ALTER TABLE products.products ADD COLUMN IF NOT EXISTS thumbnail_data BYTEA"))
         await conn.execute(text("ALTER TABLE products.products ADD COLUMN IF NOT EXISTS glb_file_data BYTEA"))
         await conn.execute(text("ALTER TABLE products.products ADD COLUMN IF NOT EXISTS drawing_data BYTEA"))
+        await conn.execute(text("ALTER TABLE products.products ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'active'"))
+        await conn.execute(text("ALTER TABLE products.products ADD COLUMN IF NOT EXISTS exploded_drawing_data BYTEA"))
+        await conn.execute(text("ALTER TABLE products.products ADD COLUMN IF NOT EXISTS exploded_glb_data BYTEA"))
+        await conn.execute(text("ALTER TABLE products.products ADD COLUMN IF NOT EXISTS explosion_config JSONB"))
         # 质量标准：检验图片 URL
         await conn.execute(text("ALTER TABLE products.quality_inspections ADD COLUMN IF NOT EXISTS measure_image VARCHAR(500) DEFAULT ''"))
         await conn.execute(text("ALTER TABLE products.quality_inspections ADD COLUMN IF NOT EXISTS ok_image VARCHAR(500) DEFAULT ''"))
@@ -131,6 +136,10 @@ async def init_db() -> None:
         await conn.execute(text("ALTER TABLE products.process_steps ADD COLUMN IF NOT EXISTS context VARCHAR(30) DEFAULT ''"))
         # BOM：来源字段（make/buy）
         await conn.execute(text("ALTER TABLE products.boms ADD COLUMN IF NOT EXISTS source VARCHAR(20) DEFAULT 'make'"))
+        # BOM：零件级 3D/2D 资产（装配体解析）
+        await conn.execute(text("ALTER TABLE products.boms ADD COLUMN IF NOT EXISTS thumbnail_data BYTEA"))
+        await conn.execute(text("ALTER TABLE products.boms ADD COLUMN IF NOT EXISTS glb_file_data BYTEA"))
+        await conn.execute(text("ALTER TABLE products.boms ADD COLUMN IF NOT EXISTS drawing_data BYTEA"))
         # 工艺路线：SOP 文档和图片（向前兼容）
         await conn.execute(text("ALTER TABLE products.process_steps ADD COLUMN IF NOT EXISTS sop_text TEXT DEFAULT ''"))
         await conn.execute(text("ALTER TABLE products.process_steps ADD COLUMN IF NOT EXISTS sop_images TEXT[] DEFAULT '{}'"))
@@ -171,25 +180,18 @@ async def _seed_default_product_categories(conn) -> None:
 
 
 async def _seed_product_mock_data() -> None:
-    """为所有已有 STEP 文件的产品自动填充 BOM/工艺/质量模拟数据（仅当对应表为空时）。"""
-    from app.modules.product.models import Product, BomItem
+    """为所有已有 STEP 文件的产品自动填充 BOM/工艺/质量模拟数据（各部分独立检查）。"""
+    from app.modules.product.models import Product
     from app.modules.product.router import seed_product_mock_data
 
     async with async_session_factory() as session:
-        # 查找有 STEP 文件的产品
         result = await session.execute(
             select(Product).where(Product.step_file_data.isnot(None))
         )
         products = result.scalars().all()
 
         for product in products:
-            # 检查该产品是否已有 BOM 数据
-            existing = await session.execute(
-                select(BomItem).where(BomItem.product_id == product.id).limit(1)
-            )
-            if existing.first() is None:
-                await seed_product_mock_data(product.id, product.name, session)
-                logger.info("为产品 %s 自动生成了模拟 BOM/工艺/质量数据", product.name)
+            await seed_product_mock_data(product.id, product.name, session)
 
         await session.commit()
 

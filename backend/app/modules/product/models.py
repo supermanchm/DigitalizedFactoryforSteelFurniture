@@ -1,5 +1,6 @@
 """产品管理模块 - 数据模型（schema=products）。"""
 from sqlalchemy import ARRAY, Column, DateTime, ForeignKey, Integer, LargeBinary, String, Text
+from sqlalchemy.dialects.postgresql import JSON
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -53,6 +54,10 @@ class Product(Base):
     thumbnail_data = Column(LargeBinary, comment="PNG 缩略图二进制数据")
     glb_file_data = Column(LargeBinary, comment=".glb 3D 模型二进制数据")
     drawing_data = Column(LargeBinary, comment="2D 工程图 PNG 二进制数据")
+    status = Column(String(20), default="active", comment="状态：active/archived")
+    exploded_glb_data = Column(LargeBinary, comment="3D 爆炸图 GLB 二进制数据")
+    exploded_drawing_data = Column(LargeBinary, comment="2D 爆炸图 PNG 二进制数据")
+    explosion_config = Column(JSON, comment="爆炸视图配置参数 JSON")
 
     category = relationship("ProductCategory", backref="products", lazy="selectin")
 
@@ -73,6 +78,10 @@ class Product(Base):
             "has_thumbnail": bool(self.thumbnail_data),
             "has_glb": bool(self.glb_file_data),
             "has_drawing": bool(self.drawing_data),
+            "status": self.status or "active",
+            "has_exploded_glb": bool(self.exploded_glb_data),
+            "has_exploded_drawing": bool(self.exploded_drawing_data),
+            "explosion_config": self.explosion_config,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
@@ -100,6 +109,9 @@ class BomItem(Base):
     spec = Column(String(200), default="", comment="规格")
     source = Column(String(20), default="make", comment="来源：make=自制 / buy=外购")
     sort_order = Column(Integer, default=0, comment="排序权重")
+    thumbnail_data = Column(LargeBinary, comment="零件缩略图 PNG")
+    glb_file_data = Column(LargeBinary, comment="零件 GLB 3D 模型")
+    drawing_data = Column(LargeBinary, comment="零件 2D 工程图 PNG")
 
     children = relationship("BomItem", backref="parent", remote_side="BomItem.id", lazy="selectin")
 
@@ -118,6 +130,9 @@ class BomItem(Base):
             "spec": self.spec or "",
             "source": self.source or "make",
             "sort_order": self.sort_order,
+            "has_thumbnail": bool(self.thumbnail_data),
+            "has_glb": bool(self.glb_file_data),
+            "has_drawing": bool(self.drawing_data),
             "children": [],
         }
 

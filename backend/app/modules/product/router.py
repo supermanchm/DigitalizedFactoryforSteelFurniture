@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
-from sqlalchemy import select, func
+from sqlalchemy import or_, select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -36,6 +36,7 @@ async def _build_category_tree(db: AsyncSession) -> list[dict]:
     count_result = await db.execute(
         select(Product.category_id, func.count(Product.id))
         .where(Product.category_id.isnot(None))
+        .where(or_(Product.status.is_(None), Product.status != "archived"))
         .group_by(Product.category_id)
     )
     for row in count_result.all():
@@ -103,6 +104,58 @@ async def create_category(
     return {"success": True, "data": cat.to_dict(), "message": "分类新增成功"}
 
 
+@router.put("/categories/{cat_id}", summary="重命名分类")
+async def rename_category(
+    cat_id: int,
+    name: str = Form(...),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(ProductCategory).where(ProductCategory.id == cat_id))
+    cat = result.scalar_one_or_none()
+    if not cat:
+        raise HTTPException(status_code=404, detail="分类不存在")
+    cat.name = name.strip()
+    await db.flush()
+    logger.info("重命名分类：id=%s → %s", cat_id, name.strip())
+    tree = await _build_category_tree(db)
+    return {"success": True, "data": tree, "message": "分类已重命名"}
+
+
+@router.delete("/categories/{cat_id}", summary="删除分类（安全校验）")
+async def delete_category(
+    cat_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(ProductCategory).where(ProductCategory.id == cat_id))
+    cat = result.scalar_one_or_none()
+    if not cat:
+        raise HTTPException(status_code=404, detail="分类不存在")
+
+    # 收集该分类及其所有子分类 ID
+    cat_ids = [cat_id]
+    child_result = await db.execute(select(ProductCategory.id).where(ProductCategory.parent_id == cat_id))
+    cat_ids.extend(row[0] for row in child_result.all())
+
+    # 检查是否有关联产品（排除已归档）
+    count_result = await db.execute(
+        select(func.count(Product.id)).where(
+            Product.category_id.in_(cat_ids),
+            or_(Product.status.is_(None), Product.status != "archived"),
+        )
+    )
+    product_count = count_result.scalar()
+    if product_count > 0:
+        raise HTTPException(
+            status_code=409,
+            detail="该分类下存在已建产品，请先转移或作废关联产品后再操作。",
+        )
+
+    await db.delete(cat)
+    await db.flush()
+    logger.info("删除分类：id=%s (%s)", cat_id, cat.name)
+    return {"success": True, "message": f"分类 '{cat.name}' 已删除"}
+
+
 # ============================================================
 # 产品接口
 # ============================================================
@@ -114,7 +167,7 @@ async def list_products(
     page_size: int = 500,
     db: AsyncSession = Depends(get_db),
 ):
-    query = select(Product)
+    query = select(Product).where(or_(Product.status.is_(None), Product.status != "archived"))
     if category_id:
         query = query.where(Product.category_id == int(category_id))
 
@@ -170,6 +223,71 @@ async def create_product(
         background_tasks.add_task(_convert_and_save, product_id, file_data, file_name)
 
     return {"success": True, "data": product.to_dict(), "message": "产品新增成功"}
+
+
+@router.put("/{product_id}", summary="编辑产品（可重新上传 .step）")
+async def update_product(
+    product_id: int,
+    background_tasks: BackgroundTasks,
+    name: str = Form(...),
+    category_id: Optional[str] = Form(None),
+    material: str = Form(""),
+    version: str = Form("v1.0"),
+    step_file: Optional[UploadFile] = File(None),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(Product).where(Product.id == product_id))
+    product = result.scalar_one_or_none()
+    if not product:
+        raise HTTPException(status_code=404, detail="产品不存在")
+
+    product.name = name.strip()
+    product.category_id = int(category_id) if category_id else None
+    product.material = material.strip()
+    product.version = version.strip() or "v1.0"
+
+    if step_file and step_file.filename:
+        file_data = await step_file.read()
+        file_name = step_file.filename or ""
+        product.step_file_data = file_data
+        product.step_file_name = file_name
+        product.thumbnail_data = None
+        product.glb_file_data = None
+        product.drawing_data = None
+        product.exploded_drawing_data = None
+        product.explosion_config = None
+        await db.flush()
+        background_tasks.add_task(_convert_and_save, product_id, file_data, file_name)
+    else:
+        await db.flush()
+
+    logger.info("编辑产品：%s（id=%s）", name.strip(), product_id)
+    has_step = bool(product.step_file_data)
+    has_thumb = bool(product.thumbnail_data)
+    has_glb = bool(product.glb_file_data)
+    has_draw = bool(product.drawing_data)
+    has_exploded = bool(product.exploded_drawing_data)
+    return {
+        "success": True,
+        "message": "产品已更新",
+        "data": {
+            "id": str(product_id),
+            "name": name.strip(),
+            "category": category_id or "",
+            "category_id": category_id or "",
+            "material": material.strip(),
+            "version": version.strip() or "v1.0",
+            "file": product.step_file_name or "",
+            "step_file_name": product.step_file_name or "",
+            "has_step_file": has_step,
+            "has_thumbnail": has_thumb,
+            "has_glb": has_glb,
+            "has_drawing": has_draw,
+            "status": product.status or "active",
+            "has_exploded_drawing": has_exploded,
+            "explosion_config": product.explosion_config,
+        },
+    }
 
 
 @router.get("/{product_id}", summary="获取产品详情")
@@ -258,17 +376,101 @@ async def get_drawing(product_id: int, db: AsyncSession = Depends(get_db)):
     )
 
 
-@router.delete("/{product_id}", summary="删除产品")
+@router.get("/{product_id}/exploded-drawing", summary="下载 2D 爆炸图（PNG）")
+async def get_exploded_drawing(product_id: int, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Product).where(Product.id == product_id))
+    product = result.scalar_one_or_none()
+    if not product:
+        raise HTTPException(status_code=404, detail="产品不存在")
+    if not product.exploded_drawing_data:
+        raise HTTPException(status_code=404, detail="该产品暂无爆炸图")
+
+    return Response(
+        content=product.exploded_drawing_data,
+        media_type="image/png",
+        headers={"Content-Length": str(len(product.exploded_drawing_data))},
+    )
+
+
+@router.get("/{product_id}/exploded-glb", summary="下载 3D 爆炸图（GLB）")
+async def get_exploded_glb(product_id: int, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Product).where(Product.id == product_id))
+    product = result.scalar_one_or_none()
+    if not product:
+        raise HTTPException(status_code=404, detail="产品不存在")
+    if not product.exploded_glb_data:
+        raise HTTPException(status_code=404, detail="该产品暂无 3D 爆炸图")
+    return Response(
+        content=product.exploded_glb_data,
+        media_type="model/gltf-binary",
+        headers={"Content-Length": str(len(product.exploded_glb_data))},
+    )
+
+
+@router.put("/{product_id}/explosion", summary="保存爆炸视图配置与 2D 爆炸图")
+async def save_explosion(
+    product_id: int,
+    config: dict = Body(...),
+    image_base64: str = Body(""),
+    db: AsyncSession = Depends(get_db),
+):
+    import base64
+    result = await db.execute(select(Product).where(Product.id == product_id))
+    product = result.scalar_one_or_none()
+    if not product:
+        raise HTTPException(status_code=404, detail="产品不存在")
+
+    product.explosion_config = config
+    if image_base64:
+        raw = image_base64.split(",", 1)[-1]
+        product.exploded_drawing_data = base64.b64decode(raw)
+
+    await db.flush()
+    logger.info("保存爆炸视图: product_id=%s", product_id)
+    return {"success": True, "message": "爆炸视图已保存"}
+
+
+@router.delete("/{product_id}", summary="删除产品（有下游数据时自动归档）")
 async def delete_product(product_id: int, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Product).where(Product.id == product_id))
     product = result.scalar_one_or_none()
     if not product:
         raise HTTPException(status_code=404, detail="产品不存在")
 
+    bom_count = (await db.execute(
+        select(func.count(BomItem.id)).where(BomItem.product_id == product_id)
+    )).scalar()
+    process_count = (await db.execute(
+        select(func.count(ProcessStep.id)).where(ProcessStep.product_id == product_id)
+    )).scalar()
+
+    if bom_count > 0 or process_count > 0:
+        product.status = "archived"
+        await db.flush()
+        logger.info("归档产品：%d（BOM=%d, 工艺=%d）", product_id, bom_count, process_count)
+        return {"success": True, "message": "产品已作废（存在关联生产数据）", "archived": True}
+
     await db.delete(product)
     await db.flush()
     logger.info("删除产品：%d", product_id)
-    return {"success": True, "message": "产品已删除"}
+    return {"success": True, "message": "产品已删除", "archived": False}
+
+
+@router.post("/{product_id}/reconvert", summary="重新触发 STEP 转换（含装配体解析）")
+async def reconvert_product(
+    product_id: int,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+):
+    product = await db.get(Product, product_id)
+    if not product:
+        raise HTTPException(status_code=404, detail="产品不存在")
+    if not product.step_file_data:
+        raise HTTPException(status_code=400, detail="该产品没有 STEP 文件")
+    background_tasks.add_task(
+        _convert_and_save, product_id, product.step_file_data, product.step_file_name or ""
+    )
+    return {"success": True, "message": "已提交重新转换任务"}
 
 
 # ============================================================
@@ -285,6 +487,30 @@ async def get_bom(product_id: int, db: AsyncSession = Depends(get_db)):
     items = result.scalars().all()
     tree = _build_bom_tree(items)
     return {"success": True, "data": tree}
+
+
+@router.get("/bom-items/{bom_id}/thumbnail", summary="获取 BOM 零件缩略图")
+async def get_bom_thumbnail(bom_id: int, db: AsyncSession = Depends(get_db)):
+    bom = await db.get(BomItem, bom_id)
+    if not bom or not bom.thumbnail_data:
+        raise HTTPException(status_code=404, detail="零件缩略图不存在")
+    return Response(content=bom.thumbnail_data, media_type="image/png")
+
+
+@router.get("/bom-items/{bom_id}/glb", summary="获取 BOM 零件 GLB 3D 模型")
+async def get_bom_glb(bom_id: int, db: AsyncSession = Depends(get_db)):
+    bom = await db.get(BomItem, bom_id)
+    if not bom or not bom.glb_file_data:
+        raise HTTPException(status_code=404, detail="零件 GLB 模型不存在")
+    return Response(content=bom.glb_file_data, media_type="model/gltf-binary")
+
+
+@router.get("/bom-items/{bom_id}/drawing", summary="获取 BOM 零件 2D 工程图")
+async def get_bom_drawing(bom_id: int, db: AsyncSession = Depends(get_db)):
+    bom = await db.get(BomItem, bom_id)
+    if not bom or not bom.drawing_data:
+        raise HTTPException(status_code=404, detail="零件 2D 工程图不存在")
+    return Response(content=bom.drawing_data, media_type="image/png")
 
 
 # ============================================================
@@ -511,28 +737,55 @@ async def upload_quality_image(
 # ============================================================
 
 async def _convert_and_save(product_id: int, step_data: bytes, step_filename: str):
-    """后台任务：转换 STEP 并保存 GLB+缩略图+2D工程图到数据库。"""
+    """后台任务：转换 STEP 并保存 GLB+缩略图+2D工程图到数据库，同时解析装配体生成零件级资产。"""
     from app.core.database import async_session_factory
-    from .converter import convert_step_to_glb_and_thumbnail
+    from .converter import convert_step_assembly
 
     try:
         logger.info("后台转换开始: product_id=%s", product_id)
-        glb_data, thumb_data, drawing_data = await convert_step_to_glb_and_thumbnail(step_data, step_filename)
+        glb_data, thumb_data, drawing_data, exploded_glb, exploded_draw, parts_list = await convert_step_assembly(step_data, step_filename)
 
         async with async_session_factory() as session:
             result = await session.execute(select(Product).where(Product.id == product_id))
             product = result.scalar_one_or_none()
-            if product:
-                product.thumbnail_data = thumb_data
-                product.glb_file_data = glb_data
-                product.drawing_data = drawing_data
-                await session.commit()
-                logger.info(
-                    "后台转换完成: product_id=%s, GLB=%d bytes, PNG=%d bytes, 2D=%d bytes",
-                    product_id, len(glb_data), len(thumb_data), len(drawing_data),
-                )
-            else:
+            if not product:
                 logger.warning("后台转换: 产品 %s 已不存在", product_id)
+                return
+
+            product.thumbnail_data = thumb_data
+            product.glb_file_data = glb_data
+            product.drawing_data = drawing_data
+            product.exploded_glb_data = exploded_glb
+            product.exploded_drawing_data = exploded_draw
+
+            if parts_list:
+                from sqlalchemy import delete as sa_delete
+                await session.execute(
+                    sa_delete(BomItem).where(BomItem.product_id == product_id)
+                )
+                for idx, part in enumerate(parts_list):
+                    bom = BomItem(
+                        product_id=product_id,
+                        parent_id=None,
+                        part_no=f"P-{product_id:03d}-{idx + 1:02d}",
+                        name=part["label"],
+                        qty=part.get("qty", 1),
+                        unit="件",
+                        material=product.material or "",
+                        source="make",
+                        sort_order=idx,
+                        thumbnail_data=part["thumbnail_data"],
+                        glb_file_data=part["glb_data"],
+                        drawing_data=part.get("drawing_data"),
+                    )
+                    session.add(bom)
+                logger.info("自动创建 %d 个 BomItem（去重）: product_id=%s", len(parts_list), product_id)
+
+            await session.commit()
+            logger.info(
+                "后台转换完成: product_id=%s, GLB=%d bytes, PNG=%d bytes, 2D=%d bytes, parts=%d",
+                product_id, len(glb_data), len(thumb_data), len(drawing_data), len(parts_list),
+            )
     except Exception:
         logger.exception("后台转换失败: product_id=%s", product_id)
 
@@ -676,27 +929,33 @@ def _get_mock_data_for_product(product_name: str) -> dict:
             ],
         }],
         "process": [
-            {"seq": "10", "name": "激光下料", "equip": "光纤激光切割机 G3015", "time": "15 min/件", "status": "done"},
-            {"seq": "20", "name": "数控冲压", "equip": "数控转塔冲床 HP300", "time": "8 min/件", "status": "done"},
-            {"seq": "30", "name": "折弯成型", "equip": "数控折弯机 WC67Y-100", "time": "12 min/件", "status": "done"},
-            {"seq": "40", "name": "焊接组立", "equip": "机器人焊接工作站 ABB-1600", "time": "25 min/套", "status": "done"},
-            {"seq": "50", "name": "表面处理", "equip": "静电粉末喷涂线", "time": "45 min/批", "status": "active"},
-            {"seq": "60", "name": "组装调试", "equip": "装配线 3#", "time": "30 min/台", "status": "pending"},
-            {"seq": "70", "name": "成品检验", "equip": "质检台 QS-01", "time": "20 min/台", "status": "pending"},
+            {"seq": "10", "name": "激光下料", "equip": "6000W 大族激光切割机 HyperCut 6025", "time": "15 min/件", "status": "done",
+             "sop_text": '{"equipment_model":"6000W 大族激光切割机 HyperCut 6025","params":[{"key":"氮气压力","value":"18bar","critical":false},{"key":"切割速度","value":"4500mm/min","critical":false},{"key":"焦点位置","value":"-1.5mm","critical":true},{"key":"喷嘴直径","value":"2.0mm","critical":false},{"key":"辅助气体","value":"N₂ 99.99%","critical":false}],"steps":[{"seq":1,"text":"检查板材表面油污与锈蚀，不合格退回仓库","critical":false},{"seq":2,"text":"校验喷嘴对中度，偏差 ≤0.05mm","critical":true},{"seq":3,"text":"首件切割后测量孔径公差 ±0.1mm，外形尺寸 ±0.3mm","critical":true},{"seq":4,"text":"每 200 件检查切割头保护镜片，有灼烧点立即更换","critical":false},{"seq":5,"text":"下料完成后按零件编号分拣码放，填写流转卡","critical":false}],"risk_level":"medium","safety_notes":"操作时佩戴防护眼镜，禁止直视激光束"}'},
+            {"seq": "20", "name": "数控折弯", "equip": "AMADA 数控折弯机 HG-1003 (100T)", "time": "12 min/件", "status": "done",
+             "sop_text": '{"equipment_model":"AMADA 数控折弯机 HG-1003 (100T)","params":[{"key":"V口宽度","value":"6×板厚","critical":true},{"key":"折弯角度","value":"90.0°","critical":true},{"key":"回弹补偿","value":"0.45°","critical":true},{"key":"定位精度","value":"±0.02mm","critical":false},{"key":"最大行程","value":"100mm","critical":false}],"steps":[{"seq":1,"text":"核对折弯顺序图与工艺卡，确认折弯方向和次序","critical":true},{"seq":2,"text":"严禁手部伸入模具区，必须使用脚踏开关","critical":true},{"seq":3,"text":"首件使用 R 角规检查折弯内 R，偏差 ≤0.2mm","critical":true},{"seq":4,"text":"使用万能角度尺验证折弯角度，允差 ±0.5°","critical":false},{"seq":5,"text":"折弯后检查表面无压痕、划伤，不合格件隔离","critical":false}],"risk_level":"high","safety_notes":"⚠ 严禁手部伸入模具区，双手必须离开工件后再踩脚踏"}'},
+            {"seq": "30", "name": "机器人焊接", "equip": "FANUC R-2000iC 焊接机器人", "time": "25 min/套", "status": "done",
+             "sop_text": '{"equipment_model":"FANUC R-2000iC 焊接机器人","params":[{"key":"焊接电流","value":"180A","critical":true},{"key":"焊接电压","value":"22V","critical":true},{"key":"摆动频率","value":"2Hz","critical":false},{"key":"焊丝型号","value":"ER50-6 Φ1.2","critical":false},{"key":"保护气体","value":"80%Ar+20%CO₂","critical":false},{"key":"送丝速度","value":"8m/min","critical":false}],"steps":[{"seq":1,"text":"夹具定位销必须全部锁紧到位，间隙 ≤0.3mm","critical":true},{"seq":2,"text":"每 50 件清理焊枪喷嘴，防止飞溅堆积","critical":false},{"seq":3,"text":"焊缝高度控制 3mm±0.5mm，宽度 5mm±1mm","critical":true},{"seq":4,"text":"焊接完成后目视检查无气孔、夹渣、裂纹","critical":true},{"seq":5,"text":"关键焊缝做标记，移交 IPQC 专检","critical":false}],"risk_level":"high","safety_notes":"⚠ 焊接区域佩戴防护面罩，禁止裸眼观看电弧"}'},
+            {"seq": "40", "name": "静电喷涂", "equip": "Gema OptiFlex Pro 自动静电喷涂线", "time": "45 min/批", "status": "active",
+             "sop_text": '{"equipment_model":"Gema OptiFlex Pro 自动静电喷涂线","params":[{"key":"静电电压","value":"80kV","critical":true},{"key":"烘烤温度","value":"200°C","critical":true},{"key":"烘烤时间","value":"15min","critical":true},{"key":"链速","value":"2.5m/min","critical":false},{"key":"粉末型号","value":"环氧聚酯 RAL7035","critical":false}],"steps":[{"seq":1,"text":"前处理脱脂必须彻底，水膜连续 30s 不断裂为合格","critical":true},{"seq":2,"text":"涂层膜厚控制 60-80μm，关键面 ≥70μm","critical":true},{"seq":3,"text":"颜色比对色差仪 ΔE ≤0.5，目视无色差","critical":true},{"seq":4,"text":"固化出炉后自然冷却至 40°C 以下方可堆叠","critical":false},{"seq":5,"text":"每班首件做百格测试，附着力须达 0 级","critical":true}],"risk_level":"medium","safety_notes":"喷涂区禁止明火，佩戴防尘口罩"}'},
+            {"seq": "50", "name": "包装入库", "equip": "全自动热收缩包装机 BSE-5045A", "time": "8 min/台", "status": "pending",
+             "sop_text": '{"equipment_model":"全自动热收缩包装机 BSE-5045A","params":[{"key":"打包拉力","value":"20kg","critical":false},{"key":"热缩温度","value":"160°C","critical":false},{"key":"封切时间","value":"2.5s","critical":false},{"key":"包装材料","value":"5层瓦楞纸箱+EPE","critical":false}],"steps":[{"seq":1,"text":"护角放置在 8 个顶角，EPE 泡棉衬垫铺满底部和四周","critical":false},{"seq":2,"text":"扫码核对物料单号与系统工单一致","critical":true},{"seq":3,"text":"粘贴产品合格证、装箱单、唛头标签","critical":true},{"seq":4,"text":"打包带十字交叉捆扎，拉力测试 ≥20kg","critical":false},{"seq":5,"text":"码放至指定库位，录入 WMS 系统","critical":false}],"risk_level":"low","safety_notes":"搬运重物使用叉车或液压车，禁止徒手抬举 >15kg 物品"}'},
         ],
         "quality": [
-            {"name": "折弯角度及回弹检验", "tool": "万能角度尺 0-320° / R角规 / 高度尺 / 直角尺", "standard": "GB/T 3325-2017",
-             "description": "抽检柜体侧板90°折弯角，用万能角度尺测量折弯内角偏差≤±0.5°。折弯R角等于1.2倍板厚±0.2mm。回弹补偿角预加2°~3°，用直角尺检验板件垂直度偏差≤0.3mm/100mm。",
-             "upper_limit": "+0.5°", "lower_limit": "-0.5°", "unit": "°",
-             "measure_image": "https://source.unsplash.com/800x600/?bending,sheet,metal,press",
-             "ok_image": "https://source.unsplash.com/800x600/?metal,bracket,precision,bend",
-             "ng_image": "https://source.unsplash.com/800x600/?metal,crack,deformation"},
-            {"name": "表面静电喷涂附着力检验", "tool": "百格刀划格器(11刃1mm间距) / 3M 600#胶带 / 涂层测厚仪", "standard": "GB/T 9286-2021",
-             "description": "表面除油磷化后静电喷涂环氧聚酯粉末，160°C固化15min。用百格刀垂直交叉划11×11格1mm方格，3M胶带粘压后以60°角快速撕离，评级0~1级(脱落≤5%)为合格。涂层厚度60~80μm。",
-             "upper_limit": "80 μm", "lower_limit": "60 μm", "unit": "μm",
-             "measure_image": "https://source.unsplash.com/800x600/?coating,thickness,gauge",
-             "ok_image": "https://source.unsplash.com/800x600/?powder,coating,cabinet,smooth",
-             "ng_image": "https://source.unsplash.com/800x600/?paint,peeling,scratch,metal"},
+            {"name": "焊接质量控制", "tool": "焊缝量规 / 着色探伤剂 (PT) / 目视", "standard": "首件全检，过程按 AQL 1.5 抽样",
+             "description": '[{"text":"焊缝外观检查：无气孔、夹渣、裂纹、未熔合","critical":true,"tolerance":"零容忍"},{"text":"焊缝高度 3mm±0.5mm，宽度 5mm±1mm，使用焊缝量规逐条检测","critical":true,"tolerance":"±0.5mm"},{"text":"焊接部位无明显热变形及咬边，变形量 ≤1mm/m","critical":false,"tolerance":"≤1mm/m"},{"text":"关键承重焊缝做着色探伤 (PT)，无线性显示为合格","critical":true,"tolerance":"零缺陷"}]',
+             "upper_limit": "3.5mm", "lower_limit": "2.5mm", "unit": "mm"},
+            {"name": "喷涂前试装检验", "tool": "游标卡尺 0-150mm / 塞尺 0.02-1.0mm / 通止规", "standard": "每批次抽检 3 套",
+             "description": '[{"text":"柜体拼缝间隙 ≤1.5mm，使用塞尺逐缝检测","critical":true,"tolerance":"≤1.5mm"},{"text":"铰链孔位对齐度测试，上下偏差 ≤0.5mm","critical":true,"tolerance":"±0.5mm"},{"text":"门板开合顺畅度检查，无干涉死角，全行程无卡滞","critical":true,"tolerance":"功能性"},{"text":"抽屉导轨安装平行度偏差 ≤1mm，推拉力 ≤30N","critical":false,"tolerance":"≤30N"}]',
+             "upper_limit": "1.5mm", "lower_limit": "0mm", "unit": "mm"},
+            {"name": "喷涂质量检验", "tool": "涂层测厚仪 PosiTector 6000 / 百格刀 / 光泽度仪 / 色差仪", "standard": "AQL 0.65（加严检验）",
+             "description": '[{"text":"百格测试附着力须达 0 级（无脱落），按 GB/T 9286 操作","critical":true,"tolerance":"0 级"},{"text":"漆面膜厚检测：平面 ≥70μm，边角 ≥50μm，每件取 5 点平均","critical":true,"tolerance":"≥70μm"},{"text":"表面无颗粒、橘皮、漏喷、流挂、缩孔等外观缺陷","critical":true,"tolerance":"零缺陷"},{"text":"光泽度 60°角测量 ≥85GU，色差 ΔE ≤0.5","critical":false,"tolerance":"≥85GU"}]',
+             "upper_limit": "80μm", "lower_limit": "60μm", "unit": "μm"},
+            {"name": "成品入库检验", "tool": "钢卷尺 5m / BOM 核对表 / 水平仪", "standard": "AQL 1.0（正常检验）",
+             "description": '[{"text":"外观总体尺寸核对：长宽高公差 ±2mm，对角线差 ≤3mm","critical":false,"tolerance":"±2mm"},{"text":"五金配件核对：锁具、拉手、铰链、层板销数量及型号与 BOM 100% 匹配","critical":true,"tolerance":"100% 匹配"},{"text":"抽屉及门板防撞胶垫齐全，开关无异响","critical":false,"tolerance":"功能性"},{"text":"产品标识标签张贴正确，含型号、批次号、检验员编号","critical":false,"tolerance":"100% 正确"}]',
+             "upper_limit": "+2mm", "lower_limit": "-2mm", "unit": "mm"},
+            {"name": "成品发货检验", "tool": "PDA 扫码枪 / 目视检查 / 电子秤", "standard": "100% 全检",
+             "description": '[{"text":"外箱唛头 (Shipping Mark) 与系统订单信息一致，扫码校验","critical":true,"tolerance":"100% 一致"},{"text":"包装打包带拉紧无松脱，防撞护角完整无破损","critical":false,"tolerance":"目视合格"},{"text":"随货说明书及三包凭证装箱，数量与发货单一致","critical":true,"tolerance":"100% 齐套"},{"text":"整箱称重与标准重量偏差 ≤5%，异常件拦截复查","critical":false,"tolerance":"≤5%"}]',
+             "upper_limit": "—", "lower_limit": "—", "unit": "—"},
         ],
     }
 
@@ -724,44 +983,50 @@ async def _recursive_insert_bom(db: AsyncSession, product_id: int, nodes: list[d
 
 
 async def seed_product_mock_data(product_id: int, product_name: str, db: AsyncSession) -> None:
-    """为指定产品插入模拟的 BOM、工艺路线、质量标准数据。"""
-    # 检查是否已有数据
-    existing = await db.execute(select(BomItem).where(BomItem.product_id == product_id).limit(1))
-    if existing.first() is not None:
-        return
+    """为指定产品插入模拟的 BOM、工艺路线、质量标准数据。
 
-    logger.info("为产品 %s (id=%s) 生成模拟 BOM/工艺/质量数据", product_name, product_id)
-
+    BOM/工艺/质量分别独立检查，缺失哪部分就补种哪部分。
+    """
     mock_data = _get_mock_data_for_product(product_name)
 
-    for bom_root in copy.deepcopy(mock_data["bom"]):
-        await _recursive_insert_bom(db, product_id, [bom_root])
+    # BOM：仅在无 BOM 数据时种子
+    existing_bom = await db.execute(select(BomItem).where(BomItem.product_id == product_id).limit(1))
+    if existing_bom.first() is None:
+        logger.info("为产品 %s (id=%s) 生成模拟 BOM 数据", product_name, product_id)
+        for bom_root in copy.deepcopy(mock_data["bom"]):
+            await _recursive_insert_bom(db, product_id, [bom_root])
 
-    for idx, proc in enumerate(mock_data["process"]):
-        db.add(ProcessStep(
-            product_id=product_id,
-            seq=proc["seq"],
-            name=proc["name"],
-            equip=proc["equip"],
-            time_est=proc["time"],
-            status=proc["status"],
-            context=proc.get("context", "baseline" if proc["status"] == "done" else "npi"),
-        ))
+    # 工艺路线：仅在无工艺数据时种子
+    existing_proc = await db.execute(select(ProcessStep).where(ProcessStep.product_id == product_id).limit(1))
+    if existing_proc.first() is None:
+        logger.info("为产品 %s (id=%s) 生成模拟工艺路线数据", product_name, product_id)
+        for idx, proc in enumerate(mock_data["process"]):
+            db.add(ProcessStep(
+                product_id=product_id,
+                seq=proc["seq"],
+                name=proc["name"],
+                equip=proc["equip"],
+                time_est=proc["time"],
+                status=proc["status"],
+                context=proc.get("context", "baseline" if proc["status"] == "done" else "npi"),
+                sop_text=proc.get("sop_text", ""),
+            ))
 
-    for idx, qc in enumerate(mock_data["quality"]):
-        db.add(QualityInspection(
-            product_id=product_id,
-            name=qc["name"],
-            tool=qc["tool"],
-            standard=qc["standard"],
-            description=qc["description"],
-            upper_limit=qc["upper_limit"],
-            lower_limit=qc["lower_limit"],
-            unit=qc.get("unit", "mm"),
-            measure_image=qc.get("measure_image", ""),
-            ok_image=qc.get("ok_image", ""),
-            ng_image=qc.get("ng_image", ""),
-            sort_order=idx,
-        ))
+    # 质量标准：仅在无质检数据时种子
+    existing_qc = await db.execute(select(QualityInspection).where(QualityInspection.product_id == product_id).limit(1))
+    if existing_qc.first() is None:
+        logger.info("为产品 %s (id=%s) 生成模拟质量标准数据", product_name, product_id)
+        for idx, qc in enumerate(mock_data["quality"]):
+            db.add(QualityInspection(
+                product_id=product_id,
+                name=qc["name"],
+                tool=qc["tool"],
+                standard=qc["standard"],
+                description=qc["description"],
+                upper_limit=qc["upper_limit"],
+                lower_limit=qc["lower_limit"],
+                unit=qc.get("unit", "mm"),
+                sort_order=idx,
+            ))
 
     await db.flush()

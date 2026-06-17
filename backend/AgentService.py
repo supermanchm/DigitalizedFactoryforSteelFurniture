@@ -5,6 +5,7 @@ Receives CAD commands from the dashboard frontend and executes them locally.
 """
 import asyncio
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -14,9 +15,15 @@ from pathlib import Path
 import websockets
 import httpx
 
-WS_HOST = "127.0.0.1"
+for _name in ("websockets", "websockets.server", "websockets.client"):
+    logging.getLogger(_name).setLevel(logging.CRITICAL)
+
+WS_HOST = "0.0.0.0"
 WS_PORT = 18080
-DOWNLOADS_DIR = Path.home() / "Downloads" / "weiyun-cad"
+_env_dir = os.getenv("AGENT_DOWNLOADS_DIR", "")
+DOWNLOADS_DIR = Path(_env_dir) if _env_dir else (
+    Path("/tmp/weiyun-cad") if os.path.exists("/.dockerenv") else Path.home() / "Downloads" / "weiyun-cad"
+)
 
 
 async def download_file(file_url: str, file_name: str) -> Path:
@@ -29,23 +36,25 @@ async def download_file(file_url: str, file_name: str) -> Path:
     return dest
 
 
+_IN_DOCKER = os.path.exists("/.dockerenv")
+
+
 def launch_freecad(file_path: Path) -> None:
-    """Launch FreeCAD and open the given file."""
+    """Launch FreeCAD and open the given file (only works outside Docker)."""
+    if _IN_DOCKER:
+        return
     if sys.platform == "darwin":
-        # 使用直接二进制路径，避免 open -a 不传参问题
         subprocess.Popen(
             ["/Applications/FreeCAD.app/Contents/MacOS/FreeCAD", str(file_path)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-    # Windows
     elif sys.platform == "win32":
         subprocess.Popen(
             ["FreeCAD.exe", str(file_path)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-    # Linux
     else:
         subprocess.Popen(
             ["freecad", str(file_path)],
@@ -76,9 +85,12 @@ async def handle(websocket):
                 dest = await download_file(file_url, file_name)
                 await send(websocket, status="downloaded", message=f"{file_name} 下载完成")
 
-                await send(websocket, status="opening", message="FreeCAD 正在启动...")
-                launch_freecad(dest)
-                await send(websocket, status="opened", message=f"FreeCAD 已打开 {file_name}")
+                if _IN_DOCKER:
+                    await send(websocket, status="opened", message=f"图纸 {file_name} 已就绪（服务端模式，无法唤起本地 CAD）")
+                else:
+                    await send(websocket, status="opening", message="WitCAD 正在启动...")
+                    launch_freecad(dest)
+                    await send(websocket, status="opened", message=f"WitCAD 已打开 {file_name}")
             except httpx.HTTPError as e:
                 await send(websocket, status="error", message=f"下载失败：{e}")
             except Exception as e:
@@ -87,11 +99,27 @@ async def handle(websocket):
             await send(websocket, status="error", message=f"未知指令：{action}")
 
 
+def _suppress_ws_exceptions(loop, context):
+    exc = context.get("exception")
+    if exc:
+        mod = type(exc).__module__ or ""
+        if mod.startswith("websockets") or isinstance(exc, (EOFError, ConnectionError)):
+            return
+    loop.default_exception_handler(context)
+
+
 async def main():
-    print(f"[AgentService] 启动 ws://{WS_HOST}:{WS_PORT}")
+    print(f"[WitCAD-Agent] 助手已启动，监听 ws://{WS_HOST}:{WS_PORT}")
+    print(f"[WitCAD-Agent] 请保持此窗口运行，回到浏览器使用")
+    loop = asyncio.get_running_loop()
+    loop.set_exception_handler(_suppress_ws_exceptions)
     async with websockets.serve(handle, WS_HOST, WS_PORT):
-        await asyncio.Future()  # run forever
+        await asyncio.Future()
 
 
 if __name__ == "__main__":
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, 'w')
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, 'w')
     asyncio.run(main())
